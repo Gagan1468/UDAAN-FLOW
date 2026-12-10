@@ -19,12 +19,24 @@ interface ActiveSession {
   created_at: string;
 }
 
+interface GuardianLinkItem {
+  id: string;
+  guardian_name: string;
+  guardian_email: string;
+  student_name: string;
+  student_email: string;
+  relationship: string;
+  verification_status: string;
+  created_at: string;
+}
+
 export default function OwnerSecurityPage() {
   const { me, loading } = useRequireAuth(["INSTITUTE_OWNER"]);
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [devices, setDevices] = useState<TrustedDevice[]>([]);
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
   const [audits, setAudits] = useState<AuditLogEntry[]>([]);
+  const [guardianLinks, setGuardianLinks] = useState<GuardianLinkItem[]>([]);
 
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -36,6 +48,7 @@ export default function OwnerSecurityPage() {
     apiFetch<TrustedDevice[]>("/devices").then(setDevices).catch(() => {});
     apiFetch<ActiveSession[]>("/security/sessions").then(setSessions).catch(() => {});
     apiFetch<AuditLogEntry[]>("/audit-logs?limit=25").then(setAudits).catch(() => {});
+    apiFetch<GuardianLinkItem[]>("/guardians/links").then(setGuardianLinks).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -201,6 +214,40 @@ export default function OwnerSecurityPage() {
           </div>
         </GlossyCard>
       </div>
+
+      <GlossyCard>
+        <h2 className="text-base font-extrabold text-white mb-3">
+          Parent / Guardian Link Requests ({guardianLinks.length})
+        </h2>
+        <div className="divide-y divide-slate-800 text-xs">
+          {guardianLinks.map((gl) => (
+            <div key={gl.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-white">
+                  {gl.guardian_name} ({gl.guardian_email}) → {gl.student_name} ({gl.student_email})
+                </div>
+                <div className="text-slate-400">
+                  Relationship: {gl.relationship} • Requested: {new Date(gl.created_at).toLocaleString()}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <StatusPill status={gl.verification_status} />
+                {gl.verification_status !== "VERIFIED" && (
+                  <GlossyButton
+                    onClick={() => apiFetch(`/guardians/${gl.id}/verify`, { method: "POST" }).then(loadAll)}
+                    className="px-3 py-1 text-xs"
+                  >
+                    Verify & Approve
+                  </GlossyButton>
+                )}
+              </div>
+            </div>
+          ))}
+          {guardianLinks.length === 0 && (
+            <p className="text-slate-500 py-2">No parent/guardian link requests yet.</p>
+          )}
+        </div>
+      </GlossyCard>
 
       <GlossyCard>
         <h2 className="text-base font-extrabold text-white mb-3">Recent Audit Logs</h2>

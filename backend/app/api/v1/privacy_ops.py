@@ -64,6 +64,38 @@ async def request_guardian_link(
     return {"id": str(link.id), "verification_status": link.verification_status}
 
 
+@router.get("/guardians/links")
+async def list_guardian_links(
+    ctx: AuthContext = Depends(require_permissions(PermissionCode.ENQUIRY_READ_ALL)),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(GuardianLink, User, StudentProfile)
+            .join(User, User.id == GuardianLink.guardian_user_id)
+            .join(StudentProfile, StudentProfile.id == GuardianLink.student_profile_id)
+            .where(GuardianLink.institute_id == ctx.institute_id)
+            .order_by(GuardianLink.created_at.desc())
+        )
+    ).all()
+    results = []
+    for link, guardian, profile in rows:
+        student = (await db.execute(select(User).where(User.id == profile.user_id))).scalar_one_or_none()
+        results.append(
+            {
+                "id": str(link.id),
+                "guardian_name": guardian.full_name,
+                "guardian_email": guardian.email,
+                "student_name": student.full_name if student else "Student",
+                "student_email": student.email if student else "",
+                "relationship": link.relationship,
+                "verification_status": link.verification_status,
+                "created_at": link.created_at.isoformat(),
+            }
+        )
+    return results
+
+
 @router.post("/guardians/{link_id}/verify")
 async def verify_guardian_link(
     link_id: uuid.UUID,
