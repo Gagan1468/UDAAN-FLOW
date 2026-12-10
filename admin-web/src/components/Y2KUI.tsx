@@ -139,7 +139,7 @@ export function PortalShell({
 
         <div className="flex items-center gap-3">
           <a
-            href={process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:3001"}
+            href={process.env.NEXT_PUBLIC_LANDING_URL || "https://udaan-flow.vercel.app"}
             className="y2k-btn-chrome rounded-full px-4 py-1.5 text-xs font-bold flex items-center gap-1.5"
           >
             <ExternalLink className="h-3.5 w-3.5" /> Home Page
