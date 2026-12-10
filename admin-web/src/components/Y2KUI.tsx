@@ -115,6 +115,7 @@ export function PortalShell({
     <div className="min-h-screen flex flex-col relative isolate">
       <div className="uf-motion-bg" aria-hidden="true">
         <div className="uf-motion-grid" />
+        <div className="uf-orbit-ring" />
         <div className="uf-motion-orb uf-motion-orb--cyan" />
         <div className="uf-motion-orb uf-motion-orb--indigo" />
         <div className="uf-motion-orb uf-motion-orb--emerald" />
@@ -142,6 +143,12 @@ export function PortalShell({
         </div>
 
         <div className="flex items-center gap-3">
+          <span
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300"
+            style={{ fontFamily: "var(--font-mono)" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> AWS LIVE
+          </span>
           <a
             href={process.env.NEXT_PUBLIC_LANDING_URL || "https://udaan-flow.vercel.app"}
             className="y2k-btn-chrome rounded-full px-4 py-1.5 text-xs font-bold flex items-center gap-1.5"
