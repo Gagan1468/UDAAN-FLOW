@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     AuthContext,
+    get_auth_context,
     get_auth_context_allow_unverified_mfa,
     get_client_ip,
 )
@@ -51,7 +52,9 @@ from app.schemas.auth import (
     PasswordResetConfirmRequest,
     PasswordResetRequest,
     RegisterRequest,
+    UpdateProfileRequest,
     UserMeResponse,
+    ChangePasswordRequest,
     VerifyAccountRequest,
 )
 
@@ -748,3 +751,65 @@ async def get_me(
         permissions=sorted(p.value for p in ctx.permissions),
         created_at=ctx.user.created_at,
     )
+
+
+@router.patch("/me", response_model=UserMeResponse)
+async def update_my_profile(
+    payload: UpdateProfileRequest,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    ctx.user.full_name = payload.full_name.strip()
+    ctx.user.phone = payload.phone.strip() if payload.phone else None
+    await write_audit_log(
+        db,
+        institute_id=ctx.institute_id,
+        actor_user_id=ctx.user.id,
+        action="AUTH_PROFILE_UPDATED",
+        resource_type="user",
+        resource_id=ctx.user.id,
+        after_state={"full_name": ctx.user.full_name, "phone": ctx.user.phone},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(ctx.user)
+    return UserMeResponse(
+        id=ctx.user.id,
+        email=ctx.user.email,
+        phone=ctx.user.phone,
+        full_name=ctx.user.full_name,
+        is_verified=ctx.user.is_verified,
+        mfa_enabled=ctx.user.mfa_enabled,
+        institute_id=ctx.institute_id,
+        role=ctx.role.value if ctx.role else None,
+        permissions=sorted(p.value for p in ctx.permissions),
+        created_at=ctx.user.created_at,
+    )
+
+
+@router.post("/password/change")
+async def change_my_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    if not verify_password(payload.current_password, ctx.user.password_hash):
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVALID_CURRENT_PASSWORD",
+            message="Current password is incorrect.",
+        )
+    ctx.user.password_hash = hash_password(payload.new_password)
+    await write_audit_log(
+        db,
+        institute_id=ctx.institute_id,
+        actor_user_id=ctx.user.id,
+        action="AUTH_PASSWORD_CHANGED",
+        resource_type="user",
+        resource_id=ctx.user.id,
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return {"password_changed": True}

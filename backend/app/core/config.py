@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
 
+    # Developer Super-Admin Panel key (set via DEVELOPER_PANEL_KEY env var)
+    developer_panel_key: str = ""
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.environment in ("staging", "production"):

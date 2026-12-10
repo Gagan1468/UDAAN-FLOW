@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Sparkles } from "lucide-react";
 import { ApiError, apiFetch, LoginResult } from "@/lib/api";
@@ -109,6 +110,11 @@ export default function LoginPage() {
         <p className="text-xs text-slate-400 text-center">
           Protected by Argon2id, HttpOnly session cookies, CSRF tokens, and mandatory MFA for Owners &amp; Admins.
         </p>
+        <div className="text-center pt-1">
+          <Link href="/developer" className="text-xs font-semibold text-cyan-300/80 hover:text-cyan-200 underline underline-offset-4">
+            Developer Panel (Provision Institutes)
+          </Link>
+        </div>
       </GlossyCard>
     </div>
   );

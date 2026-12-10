@@ -6,11 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   ClipboardList,
+  Code2,
   ExternalLink,
   LayoutDashboard,
   LogOut,
   Settings,
   ShieldAlert,
+  UserCircle,
   Users,
   Wallet,
 } from "lucide-react";
@@ -97,6 +99,8 @@ export function PortalShell({
     },
     { href: "/settings", label: "Institute", icon: Settings, show: isOwner },
     { href: "/security", label: "Owner Security", icon: ShieldAlert, show: isOwner },
+    { href: "/profile", label: "My Profile", icon: UserCircle, show: true },
+    { href: "/developer", label: "Developer Panel", icon: Code2, show: true },
   ].filter((item) => item.show);
 
   async function handleLogout() {
@@ -144,9 +148,12 @@ export function PortalShell({
           >
             <ExternalLink className="h-3.5 w-3.5" /> Home Page
           </a>
-          <span className="hidden sm:inline-block rounded-full bg-slate-800/90 border border-slate-600 px-3 py-1 text-xs font-bold text-slate-200">
+          <Link
+            href="/profile"
+            className="hidden sm:inline-block rounded-full bg-slate-800/90 hover:bg-slate-700 border border-slate-600 px-3 py-1 text-xs font-bold text-slate-200 transition-colors"
+          >
             {me.full_name}
-          </span>
+          </Link>
           <GlossyButton variant="chrome" onClick={handleLogout} className="px-4 py-1.5 text-xs flex items-center gap-1.5">
             <LogOut className="h-3.5 w-3.5" /> Sign Out
           </GlossyButton>

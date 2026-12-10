@@ -1,0 +1,301 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Building2, CheckCircle2, Code2, Lock, PlusCircle } from "lucide-react";
+import { ApiError, apiFetch } from "@/lib/api";
+import { GlossyButton, GlossyCard, StatusPill } from "@/components/Y2KUI";
+
+interface DevInstitute {
+  id: string;
+  name: string;
+  slug: string;
+  city: string;
+  contact_email: string;
+  contact_phone: string;
+  is_active: boolean;
+  daily_fee_inr: number;
+  settlement_upi_vpa: string;
+  student_count: number;
+  enquiry_count: number;
+  created_at: string;
+}
+
+export default function DeveloperPanelPage() {
+  const [devKey, setDevKey] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
+  const [institutes, setInstitutes] = useState<DevInstitute[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const [instituteName, setInstituteName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [city, setCity] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("+9198");
+  const [ownerFullName, setOwnerFullName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [settlementUpi, setSettlementUpi] = useState("chad.gagan@fam");
+  const [dailyFee, setDailyFee] = useState("35.61");
+
+  const loadInstitutes = useCallback(async (keyToUse: string) => {
+    setError(null);
+    try {
+      const list = await apiFetch<DevInstitute[]>("/developer/institutes", {
+        headers: { "X-Developer-Key": keyToUse },
+      });
+      setInstitutes(list);
+      setUnlocked(true);
+      sessionStorage.setItem("udaan_dev_key", keyToUse);
+    } catch (err) {
+      setUnlocked(false);
+      setError(err instanceof ApiError ? err.message : "Invalid developer key.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("udaan_dev_key");
+    if (saved) {
+      setDevKey(saved);
+      loadInstitutes(saved);
+    }
+  }, [loadInstitutes]);
+
+  async function handleUnlock(e: React.FormEvent) {
+    e.preventDefault();
+    await loadInstitutes(devKey.trim());
+  }
+
+  async function handleCreateInstitute(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setMsg(null);
+    try {
+      const created = await apiFetch<{ name: string; slug: string; owner_email: string }>(
+        "/developer/institutes",
+        {
+          method: "POST",
+          headers: { "X-Developer-Key": devKey.trim() },
+          body: JSON.stringify({
+            institute_name: instituteName.trim(),
+            slug: slug.trim(),
+            city: city.trim(),
+            contact_email: contactEmail.trim(),
+            contact_phone: contactPhone.trim(),
+            owner_full_name: ownerFullName.trim(),
+            owner_email: ownerEmail.trim(),
+            owner_password: ownerPassword,
+            settlement_upi_vpa: settlementUpi.trim(),
+            daily_fee_inr: Number(dailyFee),
+          }),
+        }
+      );
+      setMsg(
+        `Created "${created.name}" (${created.slug})! Owner ${created.owner_email} can log in now and students can join via the Android app.`
+      );
+      setInstituteName("");
+      setSlug("");
+      setCity("");
+      setContactEmail("");
+      setOwnerFullName("");
+      setOwnerEmail("");
+      setOwnerPassword("");
+      await loadInstitutes(devKey.trim());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to create institute.");
+    }
+  }
+
+  return (
+    <div className="min-h-screen relative isolate p-6">
+      <div className="uf-motion-bg" aria-hidden="true">
+        <div className="uf-motion-grid" />
+        <div className="uf-motion-orb uf-motion-orb--cyan" />
+        <div className="uf-motion-orb uf-motion-orb--indigo" />
+        <div className="uf-scanline" />
+      </div>
+
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl y2k-btn-blue flex items-center justify-center">
+              <Code2 className="h-6 w-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Udaan Flow — Developer Panel</h1>
+              <p className="text-xs text-cyan-300" style={{ fontFamily: "var(--font-mono)" }}>
+                Multi-Institute Onboarding & Platform Provisioning
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href="/dashboard">
+              <GlossyButton variant="chrome">Back to Dashboard</GlossyButton>
+            </Link>
+            <Link href="/login">
+              <GlossyButton variant="chrome">Admin Login</GlossyButton>
+            </Link>
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200">
+            {error}
+          </div>
+        )}
+        {msg && (
+          <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4" /> {msg}
+          </div>
+        )}
+
+        {!unlocked ? (
+          <GlossyCard className="max-w-md mx-auto">
+            <h2 className="text-base font-bold text-white mb-2 flex items-center gap-2">
+              <Lock className="h-4 w-4 text-cyan-400" /> Unlock Developer Console
+            </h2>
+            <p className="text-xs text-slate-400 mb-4">
+              Enter your server-side <code className="text-cyan-300">DEVELOPER_PANEL_KEY</code> to add new coaching institutes.
+            </p>
+            <form onSubmit={handleUnlock} className="space-y-3">
+              <input
+                required
+                type="password"
+                placeholder="Developer Access Key"
+                value={devKey}
+                onChange={(e) => setDevKey(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              />
+              <GlossyButton type="submit" className="w-full">
+                Unlock Developer Panel
+              </GlossyButton>
+            </form>
+          </GlossyCard>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <GlossyCard>
+              <h2 className="text-base font-extrabold text-white mb-3 flex items-center gap-2">
+                <PlusCircle className="h-4 w-4 text-cyan-400" /> Add New Coaching Institute
+              </h2>
+              <form onSubmit={handleCreateInstitute} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    required
+                    placeholder="Institute Name (e.g. Apex Academy)"
+                    value={instituteName}
+                    onChange={(e) => {
+                      setInstituteName(e.target.value);
+                      if (!slug) {
+                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+                      }
+                    }}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Slug (e.g. apex-academy)"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="City (e.g. Kota)"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Contact Phone (+91...)"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="Institute Contact Email"
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Settlement UPI VPA"
+                    value={settlementUpi}
+                    onChange={(e) => setSettlementUpi(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    placeholder="Owner Full Name"
+                    value={ownerFullName}
+                    onChange={(e) => setOwnerFullName(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="Owner Login Email"
+                    value={ownerEmail}
+                    onChange={(e) => setOwnerEmail(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    minLength={10}
+                    type="password"
+                    placeholder="Owner Password (min 10 chars)"
+                    value={ownerPassword}
+                    onChange={(e) => setOwnerPassword(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min={1}
+                    placeholder="Daily Fee (INR)"
+                    value={dailyFee}
+                    onChange={(e) => setDailyFee(e.target.value)}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                  />
+                </div>
+                <GlossyButton type="submit" className="w-full">
+                  Create Institute & Owner Account
+                </GlossyButton>
+              </form>
+            </GlossyCard>
+
+            <GlossyCard>
+              <h2 className="text-base font-extrabold text-white mb-3 flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-emerald-400" /> Active Institutes ({institutes.length})
+              </h2>
+              <div className="divide-y divide-white/10 text-xs max-h-[460px] overflow-y-auto">
+                {institutes.map((inst) => (
+                  <div key={inst.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-white text-sm">
+                        {inst.name} <span className="text-cyan-300 font-normal">({inst.slug})</span>
+                      </div>
+                      <div className="text-slate-400">
+                        {inst.city} • {inst.contact_email} • ₹{inst.daily_fee_inr.toFixed(2)}/day • UPI: {inst.settlement_upi_vpa}
+                      </div>
+                      <div className="text-slate-400 mt-0.5">
+                        Students: <strong className="text-white">{inst.student_count}</strong> • Enquiries:{" "}
+                        <strong className="text-white">{inst.enquiry_count}</strong>
+                      </div>
+                    </div>
+                    <StatusPill status={inst.is_active ? "ACTIVE" : "SUSPENDED"} />
+                  </div>
+                ))}
+              </div>
+            </GlossyCard>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
