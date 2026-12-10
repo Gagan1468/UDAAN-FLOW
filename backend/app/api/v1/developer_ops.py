@@ -77,7 +77,7 @@ async def developer_list_institutes(
                 "city": inst.city,
                 "contact_email": inst.contact_email,
                 "contact_phone": inst.contact_phone,
-                "is_active": inst.is_active,
+                "is_active": getattr(inst, "status", "ACTIVE") == "ACTIVE",
                 "daily_fee_inr": fee.daily_fee_inr if fee else 35.61,
                 "settlement_upi_vpa": fee.settlement_upi_vpa if fee else "",
                 "student_count": student_count,
