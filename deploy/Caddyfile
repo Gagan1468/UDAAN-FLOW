@@ -1,0 +1,39 @@
+udaanflow.in {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    handle {
+        reverse_proxy landing-web:3001
+    }
+}
+
+admin.udaanflow.in {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    handle /api/* {
+        reverse_proxy api:8000
+    }
+
+    handle /healthz {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy admin-web:3000
+    }
+}

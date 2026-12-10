@@ -1,0 +1,210 @@
+package com.udaanflow.app.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ApiErrorBody(
+    val error: ApiErrorDetail? = null
+)
+
+@Serializable
+data class ApiErrorDetail(
+    val code: String = "REQUEST_FAILED",
+    val message: String = "Request failed"
+)
+
+@Serializable
+data class LoginPayload(
+    val email: String,
+    val password: String,
+    @SerialName("device_registration_id") val deviceRegistrationId: String,
+    @SerialName("client_type") val clientType: String = "ANDROID"
+)
+
+@Serializable
+data class RegisterPayload(
+    val email: String,
+    val phone: String? = null,
+    @SerialName("full_name") val fullName: String,
+    val password: String,
+    @SerialName("account_type") val accountType: String = "STUDENT",
+    @SerialName("institute_id") val instituteId: String? = null
+)
+
+@Serializable
+data class RegisterResult(
+    @SerialName("user_id") val userId: String,
+    @SerialName("institute_id") val instituteId: String? = null,
+    @SerialName("verification_required") val verificationRequired: Boolean = true,
+    val message: String = "",
+    @SerialName("dev_verification_code") val devVerificationCode: String? = null
+)
+
+@Serializable
+data class LoginResult(
+    val status: String,
+    @SerialName("access_token") val accessToken: String? = null,
+    @SerialName("challenge_token") val challengeToken: String? = null,
+    @SerialName("user_id") val userId: String,
+    @SerialName("institute_id") val instituteId: String? = null,
+    val role: String? = null,
+    @SerialName("mfa_verified") val mfaVerified: Boolean = false
+)
+
+@Serializable
+data class UserMe(
+    val id: String,
+    val email: String,
+    val phone: String? = null,
+    @SerialName("full_name") val fullName: String,
+    @SerialName("is_verified") val isVerified: Boolean,
+    @SerialName("mfa_enabled") val mfaEnabled: Boolean,
+    @SerialName("institute_id") val instituteId: String? = null,
+    val role: String? = null,
+    val permissions: List<String> = emptyList()
+)
+
+@Serializable
+data class InstituteSummary(
+    val id: String,
+    val name: String,
+    val slug: String,
+    val city: String,
+    @SerialName("contact_phone") val contactPhone: String
+)
+
+@Serializable
+data class CourseDto(
+    val id: String,
+    val title: String,
+    val code: String,
+    val description: String = "",
+    @SerialName("duration_months") val durationMonths: Int = 12,
+    @SerialName("is_active") val isActive: Boolean = true
+)
+
+@Serializable
+data class EnquiryDto(
+    val id: String,
+    @SerialName("institute_id") val instituteId: String,
+    @SerialName("course_id") val courseId: String? = null,
+    @SerialName("student_name") val studentName: String,
+    @SerialName("contact_phone") val contactPhone: String,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    @SerialName("guardian_contact") val guardianContact: String? = null,
+    val source: String,
+    val status: String,
+    val notes: String = "",
+    @SerialName("next_follow_up_date") val nextFollowUpDate: String? = null
+)
+
+@Serializable
+data class EnquiryCreatePayload(
+    @SerialName("course_id") val courseId: String? = null,
+    @SerialName("student_name") val studentName: String,
+    @SerialName("contact_phone") val contactPhone: String,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    @SerialName("guardian_contact") val guardianContact: String? = null,
+    val source: String = "ANDROID_APP",
+    val notes: String = ""
+)
+
+@Serializable
+data class DemoClassDto(
+    val id: String,
+    val title: String,
+    @SerialName("scheduled_at") val scheduledAt: String,
+    val mode: String,
+    val status: String
+)
+
+@Serializable
+data class NotificationDto(
+    val id: String,
+    val category: String,
+    val title: String,
+    val body: String,
+    @SerialName("is_read") val isRead: Boolean
+)
+
+@Serializable
+data class ConsentDto(
+    val id: String,
+    @SerialName("purpose_code") val purposeCode: String,
+    val granted: Boolean,
+    @SerialName("policy_version") val policyVersion: String
+)
+
+@Serializable
+data class DeviceDto(
+    val id: String,
+    @SerialName("device_label") val deviceLabel: String,
+    val platform: String,
+    val status: String
+)
+
+@Serializable
+data class InstituteFeeAccountDto(
+    val id: String,
+    @SerialName("settlement_upi_vpa") val settlementUpiVpa: String,
+    @SerialName("account_holder_name") val accountHolderName: String,
+    @SerialName("daily_fee_inr") val dailyFeeInr: Double = 35.61,
+    @SerialName("autopay_enabled") val autopayEnabled: Boolean,
+    @SerialName("connected_attendance_app") val connectedAttendanceApp: String
+)
+
+@Serializable
+data class StudentMandateDto(
+    val id: String,
+    @SerialName("payer_upi_vpa") val payerUpiVpa: String,
+    @SerialName("mandate_ref") val mandateRef: String,
+    @SerialName("max_daily_inr") val maxDailyInr: Double = 100.0,
+    val status: String
+)
+
+@Serializable
+data class LedgerEntryDto(
+    val id: String,
+    @SerialName("student_name") val studentName: String,
+    @SerialName("billing_date") val billingDate: String,
+    @SerialName("amount_inr") val amountInr: Double = 0.0,
+    val status: String,
+    @SerialName("settlement_ref") val settlementRef: String? = null
+)
+
+@Serializable
+data class LedgerResponseDto(
+    val entries: List<LedgerEntryDto> = emptyList(),
+    @SerialName("total_debited_inr") val totalDebitedInr: Double = 0.0,
+    @SerialName("present_days") val presentDays: Int = 0,
+    @SerialName("absent_skipped_days") val absentSkippedDays: Int = 0,
+    @SerialName("holiday_excluded_days") val holidayExcludedDays: Int = 0
+)
+
+@Serializable
+data class DailyFeeDeductionDto(
+    val id: String,
+    @SerialName("billing_date") val billingDate: String,
+    @SerialName("amount_inr") val amountInr: Double = 0.0,
+    val status: String,
+    @SerialName("settlement_ref") val settlementRef: String? = null
+)
+
+@Serializable
+data class HolidayDto(
+    val id: String,
+    @SerialName("holiday_date") val holidayDate: String,
+    val title: String,
+    val status: String,
+    @SerialName("exclude_for_all_students") val excludeForAllStudents: Boolean
+)
+
+@Serializable
+data class UpiIntentDto(
+    @SerialName("upi_uri") val upiUri: String,
+    @SerialName("payee_vpa") val payeeVpa: String,
+    @SerialName("payee_name") val payeeName: String,
+    @SerialName("amount_inr") val amountInr: Double,
+    @SerialName("tx_ref") val txRef: String
+)

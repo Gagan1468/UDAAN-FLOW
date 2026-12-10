@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --y2k-canvas:
+    radial-gradient(circle at 12% 10%, rgba(0, 102, 255, 0.24), transparent 38%),
+    radial-gradient(circle at 88% 18%, rgba(255, 46, 147, 0.2), transparent 36%),
+    radial-gradient(circle at 50% 90%, rgba(124, 255, 0, 0.08), transparent 40%),
+    linear-gradient(160deg, #050814 0%, #0b1120 52%, #130b24 100%);
+  --y2k-chrome-dark: linear-gradient(180deg, #1e293b 0%, #0f172a 55%, #090d1a 100%);
+  --y2k-blue-gloss: linear-gradient(180deg, #60b0ff 0%, #0066ff 48%, #0040b8 100%);
+  --y2k-pink-gloss: linear-gradient(180deg, #ff7ac6 0%, #ff2e93 48%, #b8005c 100%);
+  --y2k-chrome-btn: linear-gradient(180deg, #334155 0%, #1e293b 52%, #0f172a 100%);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--y2k-canvas);
+  background-attachment: fixed;
+  color: #f8fafc;
+  min-height: 100vh;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+input, select, textarea {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+
+.y2k-bevel-card {
+  background: linear-gradient(180deg, rgba(22, 32, 56, 0.92) 0%, rgba(11, 17, 32, 0.94) 100%);
+  backdrop-filter: blur(16px);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  border-top-color: rgba(255, 255, 255, 0.28);
+  border-left-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 18px 40px -10px rgba(0, 0, 0, 0.65),
+    0 0 24px -6px rgba(0, 102, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border-radius: 22px;
+}
+
+.y2k-chrome-bar {
+  background: var(--y2k-chrome-dark);
+  border-bottom: 1.5px solid rgba(59, 130, 246, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.y2k-btn-blue {
+  background: var(--y2k-blue-gloss);
+  border: 1.5px solid #0044cc;
+  border-top-color: #99ccff;
+  box-shadow: 0 6px 18px rgba(0, 102, 255, 0.45), inset 0 2px 1px rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.y2k-btn-pink {
+  background: var(--y2k-pink-gloss);
+  border: 1.5px solid #99004d;
+  border-top-color: #ffb3d9;
+  box-shadow: 0 6px 18px rgba(255, 46, 147, 0.45), inset 0 2px 1px rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.y2k-btn-chrome {
+  background: var(--y2k-chrome-btn);
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  border-top-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

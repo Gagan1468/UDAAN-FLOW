@@ -1,0 +1,132 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-udaan_flow}
+      POSTGRES_USER: ${POSTGRES_USER:-udaan_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-udaan_app} -d ${POSTGRES_DB:-udaan_flow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - auth_docs:/app/storage/auth_docs
+    networks:
+      - internal_net
+      - edge_net
+
+  worker:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    command: ["arq", "app.workers.tasks.WorkerSettings"]
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  face-attendance:
+    build:
+      context: ../face-attendance-service
+    restart: unless-stopped
+    environment:
+      UDAAN_WEBHOOK_URL: http://api:8000/api/v1/attendance/webhook
+      ATTENDANCE_API_KEY: ${ATTENDANCE_API_KEY:-}
+      RTSP_STREAM_URL: ${RTSP_STREAM_URL:-}
+    volumes:
+      - known_faces:/app/known_faces
+    depends_on:
+      - api
+    networks:
+      - internal_net
+
+  admin-web:
+    build:
+      context: ../admin-web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_ORIGIN:-https://admin.udaanflow.in}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_ORIGIN:-https://admin.udaanflow.in}
+    depends_on:
+      - api
+    networks:
+      - edge_net
+
+  landing-web:
+    build:
+      context: ../landing-web
+      args:
+        NEXT_PUBLIC_ADMIN_URL: ${PUBLIC_API_ORIGIN:-https://admin.udaanflow.in}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_ADMIN_URL: ${PUBLIC_API_ORIGIN:-https://admin.udaanflow.in}
+    networks:
+      - edge_net
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - admin-web
+      - landing-web
+    networks:
+      - edge_net
+
+networks:
+  internal_net:
+    internal: true
+  edge_net:
+
+volumes:
+  pg_data:
+  redis_data:
+  auth_docs:
+  known_faces:
+  caddy_data:
+  caddy_config:
