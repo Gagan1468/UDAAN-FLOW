@@ -19,6 +19,7 @@ interface FeeAccount {
   longitude: number | null;
   geofence_radius_meters: number;
   wifi_bssid: string;
+  payment_qr_data?: string | null;
 }
 
 interface DisputeItem {
@@ -113,6 +114,7 @@ export default function AutopayPage() {
   const [longitude, setLongitude] = useState("");
   const [radiusMeters, setRadiusMeters] = useState(50);
   const [wifiBssid, setWifiBssid] = useState("");
+  const [paymentQrData, setPaymentQrData] = useState<string>("");
   const [disputes, setDisputes] = useState<DisputeItem[]>([]);
   const [transactions, setTransactions] = useState<PaymentTxItem[]>([]);
   const [razorpayReady, setRazorpayReady] = useState<boolean | null>(null);
@@ -140,6 +142,7 @@ export default function AutopayPage() {
           setLongitude(acct.longitude != null ? String(acct.longitude) : "");
           setRadiusMeters(acct.geofence_radius_meters ?? 50);
           setWifiBssid(acct.wifi_bssid || "");
+          setPaymentQrData(acct.payment_qr_data || "");
         }
       })
       .catch(() => {});
@@ -188,6 +191,7 @@ export default function AutopayPage() {
           longitude: longitude.trim() ? Number(longitude) : null,
           geofence_radius_meters: Number(radiusMeters),
           wifi_bssid: wifiBssid.trim(),
+          payment_qr_data: paymentQrData || null,
         }),
       });
       setMessage("Owner settlement account & daily fee rules saved.");
@@ -430,6 +434,45 @@ export default function AutopayPage() {
                   onChange={(e) => setWifiBssid(e.target.value)}
                   className="rounded-xl border px-3 py-2 text-sm"
                 />
+              </div>
+              <div className="rounded-xl border border-white/15 bg-black/40 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-200">Institute Payment QR Code (Shown in Android App)</span>
+                  {paymentQrData && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentQrData("")}
+                      className="text-xs text-rose-400 hover:underline"
+                    >
+                      Remove QR
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 180 * 1024) {
+                      setError("QR image must be under 180 KB.");
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") setPaymentQrData(reader.result);
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="block w-full text-xs text-slate-300"
+                />
+                {paymentQrData && (
+                  <img
+                    src={paymentQrData}
+                    alt="Institute Payment QR"
+                    className="h-28 w-28 rounded-xl border border-white/20 object-contain bg-white p-1"
+                  />
+                )}
               </div>
               <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
                 <input

@@ -151,7 +151,8 @@ data class InstituteFeeAccountDto(
     @SerialName("account_holder_name") val accountHolderName: String,
     @SerialName("daily_fee_inr") val dailyFeeInr: Double = 35.61,
     @SerialName("autopay_enabled") val autopayEnabled: Boolean,
-    @SerialName("connected_attendance_app") val connectedAttendanceApp: String
+    @SerialName("connected_attendance_app") val connectedAttendanceApp: String,
+    @SerialName("payment_qr_data") val paymentQrData: String? = null
 )
 
 @Serializable
@@ -206,5 +207,47 @@ data class UpiIntentDto(
     @SerialName("payee_vpa") val payeeVpa: String,
     @SerialName("payee_name") val payeeName: String,
     @SerialName("amount_inr") val amountInr: Double,
-    @SerialName("tx_ref") val txRef: String
+    @SerialName("tx_ref") val txRef: String,
+    @SerialName("payment_qr_data") val paymentQrData: String? = null
+)
+
+@Serializable
+data class ParentStudentItemDto(
+    val id: String,
+    @SerialName("full_name") val fullName: String,
+    val email: String
+)
+
+@Serializable
+data class ParentStudentsResponseDto(
+    val students: List<ParentStudentItemDto> = emptyList(),
+    @SerialName("selected_student_id") val selectedStudentId: String? = null,
+    @SerialName("is_locked") val isLocked: Boolean = false
+)
+
+@Serializable
+data class RequestStudentChangeResponseDto(
+    val sent: Boolean,
+    @SerialName("email_masked") val emailMasked: String,
+    @SerialName("dev_otp") val devOtp: String? = null
+)
+
+@Serializable
+data class ParentStudentGrowthDto(
+    @SerialName("selected_student_id") val selectedStudentId: String? = null,
+    @SerialName("is_locked") val isLocked: Boolean = false,
+    @SerialName("student_name") val studentName: String = "",
+    @SerialName("student_email") val studentEmail: String = "",
+    @SerialName("daily_fee_inr") val dailyFeeInr: Double = 35.61,
+    @SerialName("present_days") val presentDays: Int = 0,
+    @SerialName("absent_skipped_days") val absentSkippedDays: Int = 0,
+    @SerialName("holiday_excluded_days") val holidayExcludedDays: Int = 0,
+    @SerialName("total_debited_inr") val totalDebitedInr: Double = 0.0,
+    @SerialName("today_attendance_status") val todayAttendanceStatus: String = "NOT_MARKED",
+    @SerialName("today_paid") val todayPaid: Boolean = false,
+    @SerialName("latest_enquiry_status") val latestEnquiryStatus: String = "NONE",
+    @SerialName("enquiries_count") val enquiriesCount: Int = 0,
+    @SerialName("demos_count") val demosCount: Int = 0,
+    @SerialName("payment_qr_data") val paymentQrData: String? = null,
+    val entries: List<LedgerEntryDto> = emptyList()
 )

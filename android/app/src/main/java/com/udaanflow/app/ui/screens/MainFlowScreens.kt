@@ -1,5 +1,12 @@
 package com.udaanflow.app.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,16 +28,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.udaanflow.app.R
 import com.udaanflow.app.data.*
+import com.udaanflow.app.security.SecureScreenFlag
 import com.udaanflow.app.ui.components.*
 import com.udaanflow.app.ui.theme.Y2KColors
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 // 7. Student Home Screen (Exact White/Cream Photo UI adapted for Udaan Flow)
 @Composable
@@ -375,6 +387,402 @@ fun NotificationsScreen(api: ApiClient) {
         }
         if (itemsList.isEmpty()) {
             item { Y2KGlossyCard { Text("You are all caught up.", style = MaterialTheme.typography.bodyMedium) } }
+        }
+    }
+}
+
+@Composable
+fun InstituteQrImage(qrDataUrl: String) {
+    val bmp = remember(qrDataUrl) {
+        runCatching {
+            val base64Part = qrDataUrl.substringAfter("base64,", qrDataUrl)
+            val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+    }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = "Institute Payment QR Code",
+            modifier = Modifier
+                .size(200.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .padding(8.dp),
+            contentScale = ContentScale.Fit
+        )
+    }
+}
+
+// 19. Dedicated Parent Portal Screen (Distinct from Student Home)
+@Composable
+fun ParentHomeScreen(
+    api: ApiClient,
+    user: UserMe?,
+    onOpenNotifications: () -> Unit
+) {
+    SecureScreenFlag()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var studentsResp by remember { mutableStateOf(ParentStudentsResponseDto()) }
+    var growth by remember { mutableStateOf(ParentStudentGrowthDto()) }
+    var selectedPickId by remember { mutableStateOf<String?>(null) }
+    var showChangeFlow by remember { mutableStateOf(false) }
+    var emailOtp by remember { mutableStateOf("") }
+    var changeTargetId by remember { mutableStateOf<String?>(null) }
+    var showQr by remember { mutableStateOf(false) }
+    var qrUtrRef by remember { mutableStateOf("") }
+    var pendingTxRef by remember { mutableStateOf<String?>(null) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    fun refresh() {
+        scope.launch {
+            runCatching { api.getParentStudents() }.onSuccess {
+                studentsResp = it
+                if (selectedPickId == null) selectedPickId = it.selectedStudentId ?: it.students.firstOrNull()?.id
+            }
+            runCatching { api.getParentStudentGrowth() }.onSuccess { growth = it }
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    val upiLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val rawResp = result.data?.getStringExtra("response").orEmpty()
+        val params = rawResp.split("&").mapNotNull {
+            val kv = it.split("=", limit = 2)
+            if (kv.size == 2) kv[0].trim().lowercase() to kv[1].trim() else null
+        }.toMap()
+        val upiStatus = params["status"]?.uppercase().orEmpty()
+        val respCode = params["responsecode"].orEmpty()
+        val upiTxnId = params["txnid"] ?: params["approvalrefno"]
+        val ok = result.resultCode == Activity.RESULT_OK &&
+            upiStatus != "FAILURE" && upiStatus != "FAILED" &&
+            (upiStatus == "SUCCESS" || respCode == "00" || rawResp.isBlank())
+        val txRef = pendingTxRef
+        if (ok && txRef != null) {
+            scope.launch {
+                runCatching {
+                    api.parentPayPresent(LocalDate.now().toString(), txRef, upiTxnId, "UPI")
+                }.onSuccess {
+                    statusMsg = "Today's attendance fee paid via UPI!"
+                    pendingTxRef = null
+                    refresh()
+                }.onFailure { errorMsg = it.message ?: "Payment confirmation failed" }
+            }
+        } else {
+            errorMsg = "UPI payment was cancelled or failed."
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Parent Top Bar
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("PARENT PORTAL", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Y2KColors.Ink)
+                    Text("Guardian: ${user?.fullName ?: "Parent"}", fontSize = 12.sp, color = Y2KColors.Slate)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Y2KColors.CardBg)
+                            .border(1.dp, Y2KColors.CardBorder, CircleShape)
+                            .clickable { onOpenNotifications() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Notifications, contentDescription = "Alerts", tint = Y2KColors.Ink, modifier = Modifier.size(20.dp))
+                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_brand_logo),
+                        contentDescription = "Udaan Flow Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(40.dp).clip(CircleShape)
+                    )
+                }
+            }
+        }
+
+        statusMsg?.let { msg ->
+            item { Text(msg, color = Y2KColors.SafeGreen, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+        }
+        errorMsg?.let { msg ->
+            item { Text(msg, color = Color(0xFFFB7185), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+        }
+
+        // Student Selection / Locked Card
+        item {
+            Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (studentsResp.isLocked) "Locked Student Profile" else "Choose Your Student",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    if (studentsResp.isLocked) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = Y2KColors.SafeGreen, modifier = Modifier.size(16.dp))
+                            Y2KStatusPill("LOCKED")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+
+                if (!studentsResp.isLocked) {
+                    if (studentsResp.students.isEmpty()) {
+                        Text("No students registered in your institute yet.", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text("Select one student from the list. Once locked, changing requires email code verification.", fontSize = 12.sp, color = Y2KColors.Slate)
+                        Spacer(Modifier.height(8.dp))
+                        studentsResp.students.forEach { st ->
+                            val picked = selectedPickId == st.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (picked) Y2KColors.LimeAccent.copy(alpha = 0.28f) else Y2KColors.CanvasTop)
+                                    .border(1.dp, if (picked) Y2KColors.SafeGreen else Y2KColors.CardBorder, RoundedCornerShape(14.dp))
+                                    .clickable { selectedPickId = st.id }
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(st.fullName, fontWeight = FontWeight.Bold, color = Y2KColors.Ink)
+                                    Text(st.email, fontSize = 11.sp, color = Y2KColors.Slate)
+                                }
+                                if (picked) Y2KStatusPill("SELECTED")
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Y2KGlossyButton(
+                            text = "Confirm & Lock Student",
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val id = selectedPickId ?: return@Y2KGlossyButton
+                                scope.launch {
+                                    errorMsg = null
+                                    runCatching { api.selectParentStudent(id) }
+                                        .onSuccess {
+                                            statusMsg = "Student locked! Growth & attendance loaded."
+                                            refresh()
+                                        }
+                                        .onFailure { errorMsg = it.message }
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    Text(growth.studentName, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Y2KColors.Ink)
+                    Text(growth.studentEmail, fontSize = 12.sp, color = Y2KColors.Slate)
+                    Spacer(Modifier.height(10.dp))
+                    Y2KGlossyButton(
+                        text = "Request Student Change (Email Verification)",
+                        isPink = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            scope.launch {
+                                errorMsg = null
+                                runCatching { api.requestParentStudentChange() }
+                                    .onSuccess { res ->
+                                        showChangeFlow = true
+                                        changeTargetId = studentsResp.students.firstOrNull { it.id != growth.selectedStudentId }?.id
+                                        statusMsg = "Email verification code sent to ${res.emailMasked}" +
+                                            (res.devOtp?.let { " (Code: $it)" } ?: "")
+                                    }
+                                    .onFailure { errorMsg = it.message }
+                            }
+                        }
+                    )
+
+                    if (showChangeFlow) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("Select New Student & Enter Email Code:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Y2KColors.Ink)
+                        studentsResp.students.filter { it.id != growth.selectedStudentId }.forEach { st ->
+                            val picked = changeTargetId == st.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (picked) Y2KColors.SkyAccent.copy(alpha = 0.25f) else Y2KColors.CanvasTop)
+                                    .clickable { changeTargetId = st.id }
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(st.fullName, fontWeight = FontWeight.Medium, color = Y2KColors.Ink)
+                                if (picked) Y2KStatusPill("NEW")
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Y2KTextField(value = emailOtp, onValueChange = { emailOtp = it }, label = "6-Digit Email Code")
+                        Spacer(Modifier.height(8.dp))
+                        Y2KGlossyButton(
+                            text = "Verify Code & Switch Student",
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val target = changeTargetId ?: return@Y2KGlossyButton
+                                scope.launch {
+                                    errorMsg = null
+                                    runCatching { api.confirmParentStudentChange(emailOtp.trim(), target) }
+                                        .onSuccess {
+                                            showChangeFlow = false
+                                            emailOtp = ""
+                                            statusMsg = "Student switched & locked!"
+                                            refresh()
+                                        }
+                                        .onFailure { errorMsg = it.message ?: "Invalid email code" }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Student Growth & Pay for Present (only when student locked)
+        if (studentsResp.isLocked) {
+            item {
+                Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("Student Growth & Attendance", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("Present", fontSize = 11.sp, color = Y2KColors.Slate)
+                            Text("${growth.presentDays}d", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Y2KColors.SafeGreen)
+                        }
+                        Column {
+                            Text("Absent", fontSize = 11.sp, color = Y2KColors.Slate)
+                            Text("${growth.absentSkippedDays}d", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Y2KColors.Slate)
+                        }
+                        Column {
+                            Text("Admission", fontSize = 11.sp, color = Y2KColors.Slate)
+                            Text(growth.latestEnquiryStatus, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Y2KColors.Ink)
+                        }
+                        Column {
+                            Text("Total Paid", fontSize = 11.sp, color = Y2KColors.Slate)
+                            Text("₹${"%.2f".format(growth.totalDebitedInr)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Y2KColors.SafeGreen)
+                        }
+                    }
+                }
+            }
+
+            // Pay for Present + Institute QR Code (Protected by FLAG_SECURE)
+            item {
+                Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pay for Today's Attendance", style = MaterialTheme.typography.titleMedium)
+                        Y2KStatusPill(growth.todayAttendanceStatus)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    if (growth.todayAttendanceStatus != "PRESENT") {
+                        Text(
+                            "Payment unlocks only after your child's attendance is marked PRESENT today (₹0 on Absent/Holiday).",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 12.sp
+                        )
+                    } else if (growth.todayPaid) {
+                        Text("Today's attendance fee (₹${"%.2f".format(growth.dailyFeeInr)}) is already PAID.", color = Y2KColors.SafeGreen, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text(
+                            "Attendance marked PRESENT today. Fee due: ₹${"%.2f".format(growth.dailyFeeInr)}",
+                            fontWeight = FontWeight.SemiBold,
+                            color = Y2KColors.Ink
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Y2KGlossyButton(
+                            text = "Pay ₹${"%.2f".format(growth.dailyFeeInr)} via UPI App",
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                scope.launch {
+                                    errorMsg = null
+                                    runCatching { api.getUpiIntent(growth.dailyFeeInr) }
+                                        .onSuccess { upi ->
+                                            pendingTxRef = upi.txRef
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upi.upiUri))
+                                            runCatching { upiLauncher.launch(intent) }
+                                                .onFailure { errorMsg = "No UPI app installed. Use the QR Code option below." }
+                                        }
+                                        .onFailure { errorMsg = it.message }
+                                }
+                            }
+                        )
+                        if (!growth.paymentQrData.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Y2KGlossyButton(
+                                text = if (showQr) "Hide Institute QR Code" else "Pay via Institute QR Code",
+                                isPink = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { showQr = !showQr }
+                            )
+                            if (showQr) {
+                                Spacer(Modifier.height(10.dp))
+                                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    InstituteQrImage(growth.paymentQrData!!)
+                                    Spacer(Modifier.height(8.dp))
+                                    Y2KTextField(value = qrUtrRef, onValueChange = { qrUtrRef = it }, label = "Enter 12-digit UPI UTR / Ref ID")
+                                    Spacer(Modifier.height(8.dp))
+                                    Y2KGlossyButton(
+                                        text = "Confirm QR Payment",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            if (qrUtrRef.trim().length < 6) {
+                                                errorMsg = "Enter valid UPI UTR / Reference number (min 6 chars)."
+                                                return@Y2KGlossyButton
+                                            }
+                                            scope.launch {
+                                                runCatching {
+                                                    api.parentPayPresent(
+                                                        LocalDate.now().toString(),
+                                                        "QR-${qrUtrRef.trim()}",
+                                                        qrUtrRef.trim(),
+                                                        "UPI_QR"
+                                                    )
+                                                }.onSuccess {
+                                                    qrUtrRef = ""
+                                                    showQr = false
+                                                    statusMsg = "QR payment recorded!"
+                                                    refresh()
+                                                }.onFailure { errorMsg = it.message }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Text("Recent Attendance & Fee History", style = MaterialTheme.typography.titleMedium) }
+            items(growth.entries) { entry ->
+                Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text(entry.billingDate, style = MaterialTheme.typography.titleMedium)
+                            Text("₹${"%.2f".format(entry.amountInr)}", color = Y2KColors.SafeGreen, fontWeight = FontWeight.Bold)
+                        }
+                        Y2KStatusPill(entry.status)
+                    }
+                }
+            }
         }
     }
 }

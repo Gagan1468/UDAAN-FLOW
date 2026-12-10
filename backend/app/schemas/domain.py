@@ -249,6 +249,7 @@ class InstituteFeeAccountUpsert(StrictSchema):
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     geofence_radius_meters: int = Field(default=50, ge=10, le=1000)
     wifi_bssid: str = Field(default="", max_length=32)
+    payment_qr_data: str | None = Field(default=None, max_length=250000)
 
 
 class InstituteFeeAccountOut(StrictSchema):
@@ -265,6 +266,23 @@ class InstituteFeeAccountOut(StrictSchema):
     longitude: float | None = None
     geofence_radius_meters: int = 50
     wifi_bssid: str = ""
+    payment_qr_data: str | None = None
+
+
+class ParentSelectStudentRequest(StrictSchema):
+    student_user_id: uuid.UUID
+
+
+class ParentConfirmStudentChangeRequest(StrictSchema):
+    email_code: str = Field(min_length=4, max_length=12)
+    new_student_user_id: uuid.UUID
+
+
+class ParentPayPresentRequest(StrictSchema):
+    billing_date: date
+    tx_ref: str = Field(min_length=4, max_length=64)
+    upi_txn_id: str | None = Field(default=None, max_length=120)
+    payment_method: Literal["UPI", "UPI_QR", "UPI_AUTOPAY"] = "UPI"
 
 
 class StudentMandateUpsert(StrictSchema):

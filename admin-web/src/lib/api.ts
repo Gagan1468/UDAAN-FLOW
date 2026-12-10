@@ -11,10 +11,30 @@ export class ApiError extends Error {
   }
 }
 
+let memoryCsrfToken: string | null = null;
+
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
   return match ? decodeURIComponent(match[2]) : null;
+}
+
+function getCsrfToken(): string | null {
+  const fromCookie = getCookie("udaan_csrf");
+  if (fromCookie) return fromCookie;
+  if (memoryCsrfToken) return memoryCsrfToken;
+  if (typeof window !== "undefined") {
+    return window.sessionStorage.getItem("udaan_csrf_token");
+  }
+  return null;
+}
+
+function saveCsrfToken(token: string | null) {
+  if (!token) return;
+  memoryCsrfToken = token;
+  if (typeof window !== "undefined") {
+    window.sessionStorage.setItem("udaan_csrf_token", token);
+  }
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -24,7 +44,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set("Content-Type", "application/json");
   }
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrf = getCookie("udaan_csrf");
+    const csrf = getCsrfToken();
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
 
@@ -33,6 +53,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers,
     credentials: "include",
   });
+
+  saveCsrfToken(res.headers.get("X-CSRF-Token"));
 
   if (!res.ok) {
     let code = "REQUEST_FAILED";

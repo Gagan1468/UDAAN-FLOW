@@ -81,6 +81,7 @@ async def get_upi_intent_link(
         "payee_name": fee_acct.account_holder_name,
         "amount_inr": charge,
         "tx_ref": tx_ref,
+        "payment_qr_data": fee_acct.payment_qr_data,
     }
 
 

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import admin_ops, auth, autopay, enquiries, institutes, payments, privacy_ops, security_ops
+from app.api.v1 import admin_ops, auth, autopay, enquiries, institutes, parent_ops, payments, privacy_ops, security_ops
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -11,3 +11,4 @@ api_router.include_router(security_ops.router)
 api_router.include_router(privacy_ops.router)
 api_router.include_router(autopay.router)
 api_router.include_router(payments.router)
+api_router.include_router(parent_ops.router)

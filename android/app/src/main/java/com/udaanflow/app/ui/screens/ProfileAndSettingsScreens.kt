@@ -339,6 +339,7 @@ fun HelpSupportScreen() {
 // 18. Attendance-Gated Daily Fee Autopay + Holiday Calendar Screen
 @Composable
 fun AutopayAndAttendanceScreen(api: ApiClient) {
+    SecureScreenFlag()
     val scope = rememberCoroutineScope()
     var feeAccount by remember { mutableStateOf<InstituteFeeAccountDto?>(null) }
     var mandate by remember { mutableStateOf<StudentMandateDto?>(null) }
@@ -524,6 +525,21 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { openUpiAppForVerification() }
                 )
+                if (!feeAccount?.paymentQrData.isNullOrBlank()) {
+                    var showStudentQr by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(8.dp))
+                    Y2KGlossyButton(
+                        text = if (showStudentQr) "Hide Institute QR Code" else "Show Institute Payment QR Code",
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showStudentQr = !showStudentQr }
+                    )
+                    if (showStudentQr) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            InstituteQrImage(feeAccount?.paymentQrData!!)
+                        }
+                    }
+                }
             }
         }
 

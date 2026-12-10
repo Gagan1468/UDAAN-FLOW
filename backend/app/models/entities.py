@@ -375,6 +375,7 @@ class InstituteFeeAccount(Base):
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     geofence_radius_meters: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     wifi_bssid: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    payment_qr_data: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
@@ -538,4 +539,26 @@ class PaymentTransaction(Base):
         String(24), nullable=False, default="CREATED"
     )  # CREATED, CAPTURED, FAILED
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ParentStudentLock(Base):
+    __tablename__ = "parent_student_locks"
+    __table_args__ = (
+        UniqueConstraint("institute_id", "parent_user_id", name="uq_parent_lock_inst_user"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    institute_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("institutes.id", ondelete="CASCADE"), nullable=False
+    )
+    parent_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    selected_student_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    change_otp_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    change_otp_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

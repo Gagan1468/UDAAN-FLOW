@@ -210,4 +210,39 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
             """{"tx_ref":"$txRef","upi_txn_id":$txnJson,"approval_status":"$approvalStatus"}"""
         )
     }
+
+    suspend fun getParentStudents(): ParentStudentsResponseDto =
+        request("GET", "/parent/students")
+
+    suspend fun selectParentStudent(studentUserId: String) {
+        request<Unit>("POST", "/parent/select-student", """{"student_user_id":"$studentUserId"}""")
+    }
+
+    suspend fun requestParentStudentChange(): RequestStudentChangeResponseDto =
+        request("POST", "/parent/request-student-change", "{}")
+
+    suspend fun confirmParentStudentChange(emailCode: String, newStudentUserId: String) {
+        request<Unit>(
+            "POST",
+            "/parent/confirm-student-change",
+            """{"email_code":"$emailCode","new_student_user_id":"$newStudentUserId"}"""
+        )
+    }
+
+    suspend fun getParentStudentGrowth(): ParentStudentGrowthDto =
+        request("GET", "/parent/student-growth")
+
+    suspend fun parentPayPresent(
+        billingDate: String,
+        txRef: String,
+        upiTxnId: String?,
+        paymentMethod: String = "UPI"
+    ) {
+        val txnJson = if (upiTxnId.isNullOrBlank()) "null" else "\"${upiTxnId.replace("\"", "")}\""
+        request<Unit>(
+            "POST",
+            "/parent/pay-present",
+            """{"billing_date":"$billingDate","tx_ref":"$txRef","upi_txn_id":$txnJson,"payment_method":"$paymentMethod"}"""
+        )
+    }
 }

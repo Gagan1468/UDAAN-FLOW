@@ -84,6 +84,7 @@ def _set_web_auth_cookies(
         max_age=max_age,
         path="/",
     )
+    response.headers["X-CSRF-Token"] = csrf_token
     return csrf_token
 
 

@@ -28,6 +28,7 @@ interface FeeAccount {
   longitude: number | null;
   geofence_radius_meters: number;
   wifi_bssid: string;
+  payment_qr_data?: string | null;
 }
 
 export default function DashboardPage() {
@@ -81,6 +82,7 @@ export default function DashboardPage() {
           longitude: feeAccount?.longitude ?? null,
           geofence_radius_meters: feeAccount?.geofence_radius_meters ?? 50,
           wifi_bssid: feeAccount?.wifi_bssid || "",
+          payment_qr_data: feeAccount?.payment_qr_data ?? null,
         }),
       });
       setFeeAccount(updated);

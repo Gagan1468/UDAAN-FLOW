@@ -150,19 +150,27 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 composable("home") {
-                                    StudentHomeScreen(
-                                        api = app.apiClient,
-                                        user = currentUser,
-                                        onAddEnquiry = { navController.navigate("enquiry_form") },
-                                        onViewEnquiries = { navigateToTab("enquiries") },
-                                        onViewSchedule = { navigateToTab("schedule") },
-                                        onOpenNotifications = { navigateToTab("notifications") },
-                                        onOpenAutopay = { navController.navigate("autopay") },
-                                        onViewCourse = { course ->
-                                            selectedCourse = course
-                                            navController.navigate("course_details")
-                                        }
-                                    )
+                                    if (currentUser?.role == "PARENT") {
+                                        ParentHomeScreen(
+                                            api = app.apiClient,
+                                            user = currentUser,
+                                            onOpenNotifications = { navigateToTab("notifications") }
+                                        )
+                                    } else {
+                                        StudentHomeScreen(
+                                            api = app.apiClient,
+                                            user = currentUser,
+                                            onAddEnquiry = { navController.navigate("enquiry_form") },
+                                            onViewEnquiries = { navigateToTab("enquiries") },
+                                            onViewSchedule = { navigateToTab("schedule") },
+                                            onOpenNotifications = { navigateToTab("notifications") },
+                                            onOpenAutopay = { navController.navigate("autopay") },
+                                            onViewCourse = { course ->
+                                                selectedCourse = course
+                                                navController.navigate("course_details")
+                                            }
+                                        )
+                                    }
                                 }
                                 composable("enquiry_form") {
                                     AdmissionEnquiryFormScreen(
