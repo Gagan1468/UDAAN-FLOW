@@ -17,12 +17,12 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"https://api.udaanflow.in/api/v1\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://54-253-39-172.sslip.io/api/v1\"")
     }
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.6:8000/api/v1\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://54-253-39-172.sslip.io/api/v1\"")
         }
         release {
             isMinifyEnabled = true
