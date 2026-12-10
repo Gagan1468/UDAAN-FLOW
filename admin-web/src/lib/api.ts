@@ -24,7 +24,7 @@ function getCsrfToken(): string | null {
   if (fromCookie) return fromCookie;
   if (memoryCsrfToken) return memoryCsrfToken;
   if (typeof window !== "undefined") {
-    return window.sessionStorage.getItem("udaan_csrf_token");
+    return window.localStorage.getItem("udaan_csrf_token") || window.sessionStorage.getItem("udaan_csrf_token");
   }
   return null;
 }
@@ -33,18 +33,41 @@ function saveCsrfToken(token: string | null) {
   if (!token) return;
   memoryCsrfToken = token;
   if (typeof window !== "undefined") {
+    window.localStorage.setItem("udaan_csrf_token", token);
     window.sessionStorage.setItem("udaan_csrf_token", token);
   }
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function refreshCsrfToken(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/csrf`, {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) return null;
+    const headerTok = res.headers.get("X-CSRF-Token");
+    const body = await res.json().catch(() => null);
+    const tok = headerTok || body?.csrf_token || null;
+    saveCsrfToken(tok);
+    return tok;
+  } catch {
+    return null;
+  }
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, _retriedCsrf = false): Promise<T> {
   const method = (init.method || "GET").toUpperCase();
+  const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  const needsCsrf = isMutating && !path.startsWith("/auth/login") && !path.startsWith("/auth/register");
   const headers = new Headers(init.headers || {});
   if (!(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrf = getCsrfToken();
+  if (needsCsrf) {
+    let csrf = getCsrfToken();
+    if (!csrf) {
+      csrf = await refreshCsrfToken();
+    }
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
 
@@ -68,11 +91,21 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     } catch {
       // keep fallback message
     }
+    if (code === "CSRF_VALIDATION_FAILED" && needsCsrf && !_retriedCsrf) {
+      const fresh = await refreshCsrfToken();
+      if (fresh) {
+        return apiFetch<T>(path, init, true);
+      }
+    }
     throw new ApiError(res.status, code, message);
   }
 
   if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  const data = await res.json();
+  if (data && typeof data === "object" && "csrf_token" in data && typeof data.csrf_token === "string") {
+    saveCsrfToken(data.csrf_token);
+  }
+  return data as T;
 }
 
 export interface UserMe {

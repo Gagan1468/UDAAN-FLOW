@@ -423,6 +423,16 @@ async def login(
     )
 
 
+@router.get("/csrf")
+async def get_csrf_token_endpoint(
+    response: Response,
+    ctx: AuthContext = Depends(get_auth_context_allow_unverified_mfa),
+):
+    csrf_token = generate_csrf_token(ctx.session.token_hash)
+    response.headers["X-CSRF-Token"] = csrf_token
+    return {"csrf_token": csrf_token}
+
+
 @router.post("/mfa/setup")
 async def mfa_setup(
     ctx: AuthContext = Depends(get_auth_context_allow_unverified_mfa),
