@@ -197,4 +197,17 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
         val q = if (amountInr != null) "?amount_inr=$amountInr" else ""
         return request("GET", "/payments/upi-intent$q")
     }
+
+    suspend fun confirmUpiMandate(
+        txRef: String,
+        upiTxnId: String? = null,
+        approvalStatus: String = "SUCCESS"
+    ): StudentMandateDto {
+        val txnJson = if (upiTxnId.isNullOrBlank()) "null" else "\"${upiTxnId.replace("\"", "")}\""
+        return request(
+            "POST",
+            "/autopay/mandate/confirm-upi",
+            """{"tx_ref":"$txRef","upi_txn_id":$txnJson,"approval_status":"$approvalStatus"}"""
+        )
+    }
 }

@@ -48,7 +48,15 @@ async def test_attendance_gated_daily_fee_autopay(client):
         headers=st_headers,
     )
     assert mandate.status_code == 200
-    assert mandate.json()["status"] == "ACTIVE"
+    assert mandate.json()["status"] == "PENDING_VERIFICATION"
+
+    confirmed = await client.post(
+        "/api/v1/autopay/mandate/confirm-upi",
+        json={"tx_ref": "UF-TEST-01", "upi_txn_id": "UPI123456", "approval_status": "SUCCESS"},
+        headers=st_headers,
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json()["status"] == "ACTIVE"
 
     # 3. Day 1: Connected attendance app verifies PRESENT -> ₹200 debited
     day1 = await client.post(
@@ -140,6 +148,11 @@ async def test_decimal_35_61_and_owner_holiday_exclusion(client):
         json={"payer_upi_vpa": "gagan@okaxis", "max_daily_inr": 100.0, "consent_granted": True},
         headers=st_headers,
     )
+    await client.post(
+        "/api/v1/autopay/mandate/confirm-upi",
+        json={"tx_ref": "UF-TEST-02", "upi_txn_id": "UPI123457", "approval_status": "SUCCESS"},
+        headers=st_headers,
+    )
 
     # Propose holiday -> requires owner approval before excluding all students
     hol = await client.post(
@@ -216,6 +229,11 @@ async def test_face_attendance_folder_sync(client, tmp_path, monkeypatch):
         json={"payer_upi_vpa": "gagan@okaxis", "max_daily_inr": 100.0, "consent_granted": True},
         headers=st_headers,
     )
+    await client.post(
+        "/api/v1/autopay/mandate/confirm-upi",
+        json={"tx_ref": "UF-TEST-03", "upi_txn_id": "UPI123458", "approval_status": "SUCCESS"},
+        headers=st_headers,
+    )
 
     # Create sample face_attendance .txt file
     sample = tmp_path / "gagan_2026-12-09.txt"
@@ -272,6 +290,11 @@ async def test_cloud_webhook_and_key_revocation(client):
     await client.put(
         "/api/v1/autopay/mandate",
         json={"payer_upi_vpa": "gagan@okaxis", "max_daily_inr": 100.0, "consent_granted": True},
+        headers=st_headers,
+    )
+    await client.post(
+        "/api/v1/autopay/mandate/confirm-upi",
+        json={"tx_ref": "UF-TEST-04", "upi_txn_id": "UPI123459", "approval_status": "SUCCESS"},
         headers=st_headers,
     )
 
@@ -347,6 +370,26 @@ async def test_geofence_wifi_and_home_absent_and_disputes(client):
     await client.put(
         "/api/v1/autopay/mandate",
         json={"payer_upi_vpa": "gagan@okaxis", "max_daily_inr": 100.0, "consent_granted": True},
+        headers=st_headers,
+    )
+
+    # 0. Attendance must be blocked until UPI Autopay is confirmed in UPI app
+    blocked_res = await client.post(
+        "/api/v1/attendance/geofence-checkin",
+        json={
+            "attendance_date": "2026-12-09",
+            "latitude": 28.6139,
+            "longitude": 77.2090,
+            "wifi_bssid": "aa:bb:cc:dd:ee:ff",
+        },
+        headers=st_headers,
+    )
+    assert blocked_res.status_code == 403
+    assert blocked_res.json()["error"]["code"] == "AUTOPAY_VERIFICATION_REQUIRED"
+
+    await client.post(
+        "/api/v1/autopay/mandate/confirm-upi",
+        json={"tx_ref": "UF-TEST-05", "upi_txn_id": "UPI123460", "approval_status": "SUCCESS"},
         headers=st_headers,
     )
 

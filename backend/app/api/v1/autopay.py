@@ -27,6 +27,7 @@ from app.models.entities import (
     InstituteHoliday,
     Membership,
     Notification,
+    PaymentTransaction,
     User,
 )
 from app.schemas.domain import (
@@ -43,6 +44,7 @@ from app.schemas.domain import (
     HomeAbsentRequest,
     InstituteFeeAccountOut,
     InstituteFeeAccountUpsert,
+    StudentMandateConfirmUpi,
     StudentMandateOut,
     StudentMandateStatusUpdate,
     StudentMandateUpsert,
@@ -120,6 +122,9 @@ async def get_my_mandate(
     ).scalar_one_or_none()
 
 
+_UPI_VPA_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$")
+
+
 @router.put("/autopay/mandate", response_model=StudentMandateOut)
 async def upsert_my_mandate(
     payload: StudentMandateUpsert,
@@ -131,6 +136,9 @@ async def upsert_my_mandate(
         raise AppError(status_code=status.HTTP_400_BAD_REQUEST, code="NO_INSTITUTE", message="Institute membership required.")
     if not payload.consent_granted:
         raise AppError(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, code="CONSENT_REQUIRED", message="Explicit autopay consent is required.")
+    clean_vpa = payload.payer_upi_vpa.strip()
+    if not _UPI_VPA_RE.match(clean_vpa):
+        raise AppError(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, code="INVALID_UPI_VPA", message="Enter a valid UPI ID (e.g. name@okaxis or 9876543210@fam).")
 
     mandate = (
         await db.execute(
@@ -144,18 +152,18 @@ async def upsert_my_mandate(
         mandate = FeeAutopayMandate(
             institute_id=ctx.institute_id,
             student_user_id=ctx.user.id,
-            payer_upi_vpa=payload.payer_upi_vpa.strip(),
+            payer_upi_vpa=clean_vpa,
             mandate_ref=f"UFM-{secrets.token_hex(5).upper()}",
             max_daily_inr=payload.max_daily_inr,
             consent_granted=True,
-            status="ACTIVE",
+            status="PENDING_VERIFICATION",
         )
         db.add(mandate)
     else:
-        mandate.payer_upi_vpa = payload.payer_upi_vpa.strip()
+        mandate.payer_upi_vpa = clean_vpa
         mandate.max_daily_inr = payload.max_daily_inr
         mandate.consent_granted = True
-        mandate.status = "ACTIVE"
+        mandate.status = "PENDING_VERIFICATION"
 
     await db.flush()
     await write_audit_log(
@@ -166,6 +174,67 @@ async def upsert_my_mandate(
         resource_type="fee_autopay_mandate",
         resource_id=mandate.id,
         after_state={"max_daily_inr": mandate.max_daily_inr, "status": mandate.status},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(mandate)
+    return mandate
+
+
+@router.post("/autopay/mandate/confirm-upi", response_model=StudentMandateOut)
+async def confirm_upi_mandate(
+    payload: StudentMandateConfirmUpi,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    if ctx.institute_id is None:
+        raise AppError(status_code=status.HTTP_400_BAD_REQUEST, code="NO_INSTITUTE", message="Institute membership required.")
+    if payload.approval_status.strip().upper() != "SUCCESS":
+        raise AppError(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            code="UPI_AUTHORIZATION_FAILED",
+            message="UPI payment/authorization was not completed. Please complete it in your UPI app.",
+        )
+
+    mandate = (
+        await db.execute(
+            select(FeeAutopayMandate).where(
+                FeeAutopayMandate.institute_id == ctx.institute_id,
+                FeeAutopayMandate.student_user_id == ctx.user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if mandate is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="MANDATE_NOT_FOUND", message="Save your UPI ID first.")
+
+    fee_acct = (
+        await db.execute(select(InstituteFeeAccount).where(InstituteFeeAccount.institute_id == ctx.institute_id))
+    ).scalar_one_or_none()
+    charge_inr = round(float(fee_acct.daily_fee_inr), 2) if fee_acct else 35.61
+
+    tx = PaymentTransaction(
+        institute_id=ctx.institute_id,
+        student_user_id=ctx.user.id,
+        gateway="UPI_INTENT",
+        gateway_order_id=payload.tx_ref.strip(),
+        gateway_payment_id=(payload.upi_txn_id or payload.tx_ref).strip(),
+        payment_method="UPI_AUTOPAY",
+        amount_paise=int(round(charge_inr * 100)),
+        currency="INR",
+        status="CAPTURED",
+    )
+    db.add(tx)
+    mandate.status = "ACTIVE"
+    await db.flush()
+    await write_audit_log(
+        db,
+        institute_id=ctx.institute_id,
+        actor_user_id=ctx.user.id,
+        action="AUTOPAY_MANDATE_ACTIVATED",
+        resource_type="fee_autopay_mandate",
+        resource_id=mandate.id,
+        after_state={"status": "ACTIVE", "tx_ref": payload.tx_ref},
         ip_address=get_client_ip(request),
     )
     await db.commit()
@@ -927,6 +996,22 @@ async def geofence_wifi_checkin(
     if payload.is_mock_location:
         raise AppError(status_code=status.HTTP_403_FORBIDDEN, code="MOCK_LOCATION_DETECTED", message="Fake/Mock GPS location is not permitted.")
 
+    active_mandate = (
+        await db.execute(
+            select(FeeAutopayMandate).where(
+                FeeAutopayMandate.institute_id == ctx.institute_id,
+                FeeAutopayMandate.student_user_id == ctx.user.id,
+                FeeAutopayMandate.status == "ACTIVE",
+            )
+        )
+    ).scalar_one_or_none()
+    if active_mandate is None:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="AUTOPAY_VERIFICATION_REQUIRED",
+            message="Verify your UPI ID and enable Autopay in your UPI app first to unlock attendance.",
+        )
+
     fee_acct = (
         await db.execute(select(InstituteFeeAccount).where(InstituteFeeAccount.institute_id == ctx.institute_id))
     ).scalar_one_or_none()
@@ -1037,6 +1122,22 @@ async def mark_home_absent(
 ):
     if ctx.institute_id is None:
         raise AppError(status_code=status.HTTP_400_BAD_REQUEST, code="NO_INSTITUTE", message="Institute membership required.")
+
+    active_mandate = (
+        await db.execute(
+            select(FeeAutopayMandate).where(
+                FeeAutopayMandate.institute_id == ctx.institute_id,
+                FeeAutopayMandate.student_user_id == ctx.user.id,
+                FeeAutopayMandate.status == "ACTIVE",
+            )
+        )
+    ).scalar_one_or_none()
+    if active_mandate is None:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="AUTOPAY_VERIFICATION_REQUIRED",
+            message="Verify your UPI ID and enable Autopay in your UPI app first to unlock attendance.",
+        )
 
     existing = (
         await db.execute(

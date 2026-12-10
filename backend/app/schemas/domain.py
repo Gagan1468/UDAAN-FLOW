@@ -273,6 +273,12 @@ class StudentMandateUpsert(StrictSchema):
     consent_granted: bool = True
 
 
+class StudentMandateConfirmUpi(StrictSchema):
+    tx_ref: str = Field(min_length=4, max_length=64)
+    upi_txn_id: str | None = Field(default=None, max_length=120)
+    approval_status: str = Field(default="SUCCESS", max_length=32)
+
+
 class StudentMandateStatusUpdate(StrictSchema):
     status: Literal["ACTIVE", "PAUSED", "REVOKED"]
 

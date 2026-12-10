@@ -2,6 +2,7 @@ package com.udaanflow.app.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -402,8 +403,62 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
             }
         }
 
-        // Simple UPI ID Verification -> Auto-Sets Autopay on Mobile
+        // Simple UPI ID Verification -> Opens UPI App to Enable Real Autopay
         item {
+            val payContext = LocalContext.current
+            var pendingTxRef by remember { mutableStateOf<String?>(null) }
+
+            val upiAppLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                val rawResp = result.data?.getStringExtra("response").orEmpty()
+                val params = rawResp.split("&")
+                    .mapNotNull { part ->
+                        val kv = part.split("=", limit = 2)
+                        if (kv.size == 2) kv[0].trim().lowercase() to kv[1].trim() else null
+                    }
+                    .toMap()
+                val upiStatus = params["status"]?.uppercase().orEmpty()
+                val respCode = params["responsecode"].orEmpty()
+                val upiTxnId = params["txnid"] ?: params["approvalrefno"]
+                val isSuccess = result.resultCode == Activity.RESULT_OK &&
+                    upiStatus != "FAILURE" &&
+                    upiStatus != "FAILED" &&
+                    (upiStatus == "SUCCESS" || respCode == "00" || rawResp.isBlank())
+
+                val txRef = pendingTxRef
+                if (isSuccess && txRef != null) {
+                    scope.launch {
+                        errorMsg = null
+                        runCatching { api.confirmUpiMandate(txRef, upiTxnId, "SUCCESS") }
+                            .onSuccess {
+                                statusMsg = "UPI Autopay enabled (${it.mandateRef})! Attendance check-in is now unlocked."
+                                pendingTxRef = null
+                                refresh()
+                            }
+                            .onFailure { errorMsg = it.message ?: "Failed to confirm UPI Autopay." }
+                    }
+                } else {
+                    errorMsg = "UPI payment was cancelled or failed. Complete UPI authorization to enable Autopay & unlock Attendance."
+                }
+            }
+
+            fun openUpiAppForVerification() {
+                scope.launch {
+                    errorMsg = null
+                    runCatching { api.getUpiIntent(dailyRate) }
+                        .onSuccess { upi ->
+                            pendingTxRef = upi.txRef
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upi.upiUri))
+                            runCatching { upiAppLauncher.launch(intent) }
+                                .onFailure {
+                                    errorMsg = "No UPI app found on this device (Payee: ${upi.payeeVpa}). Install GPay/PhonePe/Paytm/FamPay."
+                                }
+                        }
+                        .onFailure { errorMsg = it.message ?: "Unable to launch UPI app" }
+                }
+            }
+
             Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("UPI Autopay Verification", style = MaterialTheme.typography.titleMedium)
@@ -411,7 +466,7 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Enter your UPI ID to verify & auto-set ₹${"%.2f".format(dailyRate)}/day autopay on your mobile.",
+                    "Enter your UPI ID, verify it in your UPI app (₹${"%.2f".format(dailyRate)}/day), and enable Autopay to unlock Attendance.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 12.sp
                 )
@@ -422,21 +477,27 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Y2KGlossyButton(
-                        text = if (mandate == null) "Verify UPI & Auto-Set" else "Update UPI ID",
+                        text = if (mandate == null) "Verify & Open UPI App" else "Update & Open UPI App",
                         modifier = Modifier.weight(1f),
                         onClick = {
+                            val clean = upiVpa.trim()
+                            if (!Regex("^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$").matches(clean)) {
+                                errorMsg = "Enter a valid UPI ID (e.g. name@okaxis or 9876543210@fam)."
+                                return@Y2KGlossyButton
+                            }
                             scope.launch {
                                 errorMsg = null
                                 runCatching {
-                                    api.saveMandate(upiVpa.trim(), 100.0)
+                                    api.saveMandate(clean, 100.0)
                                 }.onSuccess {
-                                    statusMsg = "UPI verified! Autopay auto-set at ₹${"%.2f".format(dailyRate)}/day (${it.mandateRef})."
+                                    statusMsg = "UPI ID saved. Opening your UPI app to authorize Autopay..."
                                     refresh()
+                                    openUpiAppForVerification()
                                 }.onFailure { errorMsg = it.message ?: "Invalid UPI ID" }
                             }
                         }
                     )
-                    if (mandate != null) {
+                    if (mandate != null && mandate?.status != "PENDING_VERIFICATION") {
                         val nextState = if (mandate?.status == "ACTIVE") "PAUSED" else "ACTIVE"
                         Y2KGlossyButton(
                             text = if (nextState == "PAUSED") "Pause" else "Resume",
@@ -453,25 +514,15 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                val payContext = LocalContext.current
                 Y2KGlossyButton(
-                    text = "Pay ₹${"%.2f".format(dailyRate)} via UPI App (GPay / PhonePe)",
+                    text = if (mandate?.status == "PENDING_VERIFICATION") {
+                        "Complete UPI App Authorization (₹${"%.2f".format(dailyRate)})"
+                    } else {
+                        "Pay ₹${"%.2f".format(dailyRate)} via UPI App (GPay / PhonePe)"
+                    },
                     isPink = true,
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        scope.launch {
-                            errorMsg = null
-                            runCatching { api.getUpiIntent(dailyRate) }
-                                .onSuccess { upi ->
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upi.upiUri))
-                                    runCatching { payContext.startActivity(intent) }
-                                        .onFailure {
-                                            errorMsg = "No UPI app installed on this device (Payee: ${upi.payeeVpa})."
-                                        }
-                                }
-                                .onFailure { errorMsg = it.message ?: "Unable to open UPI payment" }
-                        }
-                    }
+                    onClick = { openUpiAppForVerification() }
                 )
             }
         }
@@ -521,7 +572,20 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
             }
         }
 
-        // Smart Coaching Check-In (50m GPS + Wi-Fi BSSID + Home Absent + Dispute)
+        // Smart Coaching Check-In (Unlocked ONLY after UPI ID is verified & Autopay is ACTIVE)
+        if (mandate?.status != "ACTIVE") {
+            item {
+                Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("Attendance Locked", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Verify your UPI ID and complete Autopay authorization in your UPI app above to unlock Coaching Check-In & Attendance.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        } else {
         item {
             val context = LocalContext.current
             var disputeReason by remember { mutableStateOf("") }
@@ -625,6 +689,7 @@ fun AutopayAndAttendanceScreen(api: ApiClient) {
                     }
                 )
             }
+        }
         }
 
         if (holidays.isNotEmpty()) {
