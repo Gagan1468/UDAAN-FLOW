@@ -108,7 +108,15 @@ export function PortalShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col relative isolate">
+      <div className="uf-motion-bg" aria-hidden="true">
+        <div className="uf-motion-grid" />
+        <div className="uf-motion-orb uf-motion-orb--cyan" />
+        <div className="uf-motion-orb uf-motion-orb--indigo" />
+        <div className="uf-motion-orb uf-motion-orb--emerald" />
+        <div className="uf-scanline" />
+      </div>
+
       <header className="y2k-chrome-bar sticky top-0 z-30 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
@@ -117,11 +125,14 @@ export function PortalShell({
             className="h-10 w-10 rounded-xl border border-white/25 object-cover shadow-md"
           />
           <div>
-            <div className="text-lg font-extrabold tracking-tight text-white">
+            <div className="text-lg font-light tracking-[0.12em] uppercase text-white">
               Udaan Flow
             </div>
-            <div className="text-xs font-semibold text-blue-300">
-              Restricted Admin Portal • {me.role?.replace("_", " ")}
+            <div
+              className="text-[11px] uppercase tracking-[0.16em] text-cyan-300/90"
+              style={{ fontFamily: "var(--font-mono)" }}
+            >
+              Admin Command • {me.role?.replace("_", " ")}
             </div>
           </div>
         </div>
