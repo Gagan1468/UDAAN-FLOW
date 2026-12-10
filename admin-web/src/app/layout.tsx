@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ECHOID — Your voice ID to the E network",
-  description: "ECHOID — Your voice ID to the E network.",
+  title: "Udaan Flow — Restricted Admin Portal",
+  description: "Udaan Flow admission enquiry, attendance, autopay & security management portal.",
 };
 
 export default function RootLayout({
