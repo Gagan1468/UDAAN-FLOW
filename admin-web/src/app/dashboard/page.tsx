@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, IndianRupee, Sparkles } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, IndianRupee } from "lucide-react";
 import { ApiError, apiFetch, Enquiry } from "@/lib/api";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { GlossyButton, GlossyCard, PortalShell, StatusPill } from "@/components/Y2KUI";
@@ -105,22 +105,15 @@ export default function DashboardPage() {
 
   return (
     <PortalShell me={me}>
-      {/* Motion-Glass Command Center Hero */}
-      <div className="y2k-bevel-card relative overflow-hidden p-6 sm:p-7">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-cyan-500/15 blur-3xl"
-        />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Clean Enterprise Overview Header */}
+      <div className="y2k-bevel-card p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div
-              className="inline-flex items-center gap-2 border border-white/15 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-cyan-300"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              <Sparkles className="h-3 w-3" /> Admission Command Center
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-white mt-3">
-              Welcome back, <span className="font-semibold">{me.full_name}</span>
+            <p className="text-xs font-medium text-zinc-400">
+              Institute Overview
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white mt-0.5">
+              Welcome back, {me.full_name}
             </h1>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -136,25 +129,20 @@ export default function DashboardPage() {
         </div>
 
         {summary && (
-          <div className="relative grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6">
             {[
-              { label: "Total Enquiries", val: summary.total_enquiries, accent: "border-cyan-400/30" },
-              { label: "New", val: summary.new_enquiries, accent: "border-indigo-400/30" },
-              { label: "Follow-ups Due", val: summary.follow_ups_due, accent: "border-amber-400/30" },
-              { label: "Demos Scheduled", val: summary.demo_classes_scheduled, accent: "border-purple-400/30" },
-              { label: "Admitted", val: summary.admissions_completed, accent: "border-emerald-400/30" },
+              { label: "Total Enquiries", val: summary.total_enquiries },
+              { label: "New", val: summary.new_enquiries },
+              { label: "Follow-ups Due", val: summary.follow_ups_due },
+              { label: "Demos Scheduled", val: summary.demo_classes_scheduled },
+              { label: "Admitted", val: summary.admissions_completed },
             ].map((stat) => (
               <div
                 key={stat.label}
-                className={`rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] transition-all duration-300 hover:-translate-y-0.5 border ${stat.accent} px-4 py-3.5`}
+                className="rounded-lg bg-zinc-900/80 border border-zinc-800 px-4 py-3"
               >
-                <div
-                  className="text-[10px] uppercase tracking-[0.16em] text-slate-400"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {stat.label}
-                </div>
-                <div className="text-2xl font-light text-white mt-1">{stat.val}</div>
+                <div className="text-xs text-zinc-400">{stat.label}</div>
+                <div className="text-2xl font-semibold text-white mt-1">{stat.val}</div>
               </div>
             ))}
           </div>
