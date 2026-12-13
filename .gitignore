@@ -12,6 +12,7 @@ out/
 
 # Environment & Secrets
 .env
+.env*.local
 deploy/.env
 *.pem
 *.key

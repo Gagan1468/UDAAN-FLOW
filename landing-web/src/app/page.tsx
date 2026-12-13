@@ -125,6 +125,9 @@ export default function UdaanFlowLandingPage() {
             <button type="button" className="nav__link" onClick={() => setActiveModal("identity")}>
               Identity
             </button>
+            <a href="/pricing" className="nav__link">
+              Pricing
+            </a>
             <a href="/downloads/udaan-flow.apk" download="udaan-flow.apk" className="nav__link">
               Download APK
             </a>

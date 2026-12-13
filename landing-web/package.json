@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@paddle/paddle-js": "^1.6.6",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
