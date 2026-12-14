@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Building2, CheckCircle2, Code2, Lock, PlusCircle } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { GlossyButton, GlossyCard, StatusPill } from "@/components/Y2KUI";
+import { DeterministicMetricsChart, SpringNumber } from "@/components/D3MotionPrimitives";
 
 interface DevInstitute {
   id: string;
@@ -173,7 +174,40 @@ export default function DeveloperPanelPage() {
             </form>
           </GlossyCard>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <GlossyCard>
+                <div className="text-xs text-zinc-400">Active Institutes</div>
+                <div className="text-2xl font-semibold text-white mt-1">
+                  <SpringNumber value={institutes.length} />
+                </div>
+              </GlossyCard>
+              <GlossyCard>
+                <div className="text-xs text-zinc-400">Total Enrolled Students</div>
+                <div className="text-2xl font-semibold text-white mt-1">
+                  <SpringNumber value={institutes.reduce((acc, i) => acc + i.student_count, 0)} />
+                </div>
+              </GlossyCard>
+              <GlossyCard>
+                <div className="text-xs text-zinc-400">Total Enquiries</div>
+                <div className="text-2xl font-semibold text-white mt-1">
+                  <SpringNumber value={institutes.reduce((acc, i) => acc + i.enquiry_count, 0)} />
+                </div>
+              </GlossyCard>
+            </div>
+
+            {institutes.length > 0 && (
+              <DeterministicMetricsChart
+                title="Students per Institute"
+                subtitle="Live multi-tenant distribution across onboarded coaching institutes"
+                data={institutes.slice(0, 8).map((i) => ({
+                  label: i.slug.slice(0, 14),
+                  value: i.student_count,
+                }))}
+              />
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <GlossyCard>
               <h2 className="text-base font-extrabold text-white mb-3 flex items-center gap-2">
                 <PlusCircle className="h-4 w-4 text-cyan-400" /> Add New Coaching Institute
@@ -293,6 +327,7 @@ export default function DeveloperPanelPage() {
                 ))}
               </div>
             </GlossyCard>
+            </div>
           </div>
         )}
       </div>

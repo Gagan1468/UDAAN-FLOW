@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { initializePaddle, type Environments, type Paddle } from "@paddle/paddle-js";
 import { PRICING_TIERS } from "@/config/pricingTiers";
+import MagneticButton from "@/components/MagneticButton";
 
 interface PricingClientProps {
   initialCountryCode?: string;
@@ -228,10 +229,25 @@ export default function PricingClient({
             role="group"
             aria-label="Billing interval"
             style={{
-              display: "inline-flex",
+              position: "relative",
+              display: "inline-grid",
+              gridTemplateColumns: "1fr 1fr",
               border: "1px solid rgba(255,255,255,0.22)",
+              overflow: "hidden",
             }}
           >
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "50%",
+                background: "rgba(255,255,255,0.16)",
+                transform: `translate3d(${billing === "year" ? "100%" : "0%"}, 0, 0)`,
+                transition: "transform 420ms cubic-bezier(0.22, 1.18, 0.36, 1)",
+                pointerEvents: "none",
+              }}
+            />
             {(["month", "year"] as const).map((interval) => {
               const active = billing === interval;
               return (
@@ -240,6 +256,8 @@ export default function PricingClient({
                   type="button"
                   onClick={() => setBilling(interval)}
                   style={{
+                    position: "relative",
+                    zIndex: 1,
                     fontFamily: "var(--font-mono)",
                     fontSize: 12,
                     letterSpacing: "0.18em",
@@ -247,8 +265,9 @@ export default function PricingClient({
                     padding: "12px 22px",
                     border: "none",
                     cursor: "pointer",
-                    background: active ? "rgba(255,255,255,0.16)" : "transparent",
+                    background: "transparent",
                     color: active ? "#ffffff" : "rgba(255,255,255,0.58)",
+                    transition: "color 200ms ease",
                   }}
                 >
                   {interval === "month" ? "Monthly" : "Yearly"}
@@ -419,7 +438,7 @@ export default function PricingClient({
                   </ul>
                 </div>
 
-                <button
+                <MagneticButton
                   type="button"
                   disabled={loadingPrices || !paddle || !formattedTotal}
                   onClick={() => handleSubscribe(activePriceId)}
@@ -443,7 +462,7 @@ export default function PricingClient({
                   }}
                 >
                   Subscribe
-                </button>
+                </MagneticButton>
               </article>
             );
           })}

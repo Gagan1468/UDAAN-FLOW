@@ -6,6 +6,7 @@ import { ArrowUpRight, CheckCircle2, IndianRupee } from "lucide-react";
 import { ApiError, apiFetch, Enquiry } from "@/lib/api";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { GlossyButton, GlossyCard, PortalShell, StatusPill } from "@/components/Y2KUI";
+import { DeterministicMetricsChart, SpringNumber } from "@/components/D3MotionPrimitives";
 
 interface Summary {
   total_enquiries: number;
@@ -142,12 +143,28 @@ export default function DashboardPage() {
                 className="rounded-lg bg-zinc-900/80 border border-zinc-800 px-4 py-3"
               >
                 <div className="text-xs text-zinc-400">{stat.label}</div>
-                <div className="text-2xl font-semibold text-white mt-1">{stat.val}</div>
+                <div className="text-2xl font-semibold text-white mt-1">
+                  <SpringNumber value={stat.val} />
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {summary && (
+        <DeterministicMetricsChart
+          title="Admission Pipeline Telemetry"
+          subtitle="Spring-animated funnel breakdown across enquiries, follow-ups, demos, and admissions"
+          data={[
+            { label: "Total", value: summary.total_enquiries },
+            { label: "New", value: summary.new_enquiries },
+            { label: "Follow-ups", value: summary.follow_ups_due },
+            { label: "Demos", value: summary.demo_classes_scheduled },
+            { label: "Admitted", value: summary.admissions_completed },
+          ]}
+        />
+      )}
 
       {/* Owner Daily Fee Control */}
       {me.role === "INSTITUTE_OWNER" && (

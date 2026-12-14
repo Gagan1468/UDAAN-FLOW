@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { apiFetch, UserMe } from "@/lib/api";
+import { MagneticButton } from "@/components/D3MotionPrimitives";
 
 export function GlossyCard({
   children,
@@ -43,12 +44,12 @@ export function GlossyButton({
         ? "y2k-btn-chrome"
         : "y2k-btn-blue";
   return (
-      <button
+    <MagneticButton
       {...props}
-      className={`${variantClass} rounded-lg px-4 py-2 text-sm font-medium transition-colors active:scale-[0.99] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${className}`}
+      className={`${variantClass} rounded-lg px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${className}`}
     >
       {children}
-    </button>
+    </MagneticButton>
   );
 }
 

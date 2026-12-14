@@ -681,6 +681,14 @@ fun ParentHomeScreen(
                             Text("₹${"%.2f".format(growth.totalDebitedInr)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Y2KColors.SafeGreen)
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    val totalTracked = (growth.presentDays + growth.absentSkippedDays + growth.holidayExcludedDays).coerceAtLeast(1)
+                    SpringAnimatedBar(
+                        label = "Attendance Rate",
+                        valueText = "${(growth.presentDays * 100) / totalTracked}%",
+                        fraction = growth.presentDays.toFloat() / totalTracked.toFloat(),
+                        barColor = Y2KColors.LimeAccent
+                    )
                 }
             }
 
