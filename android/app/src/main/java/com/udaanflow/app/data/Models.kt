@@ -251,3 +251,29 @@ data class ParentStudentGrowthDto(
     @SerialName("payment_qr_data") val paymentQrData: String? = null,
     val entries: List<LedgerEntryDto> = emptyList()
 )
+
+@Serializable
+data class AppVersionDto(
+    @SerialName("version_code") val versionCode: Int,
+    @SerialName("version_name") val versionName: String,
+    @SerialName("apk_url") val apkUrl: String,
+    @SerialName("release_notes") val releaseNotes: String = "",
+    @SerialName("force_update") val forceUpdate: Boolean = false
+)
+
+@Serializable
+data class InstituteUiConfigDto(
+    @SerialName("institute_id") val instituteId: String = "",
+    @SerialName("institute_name") val instituteName: String = "",
+    @SerialName("institute_slug") val instituteSlug: String = "",
+    @SerialName("brand_title") val brandTitle: String = "",
+    @SerialName("welcome_banner") val welcomeBanner: String = "",
+    @SerialName("accent_hex") val accentHex: String = "#2563EB",
+    @SerialName("hero_badge") val heroBadge: String = "",
+    @SerialName("custom_notice") val customNotice: String = "",
+    @SerialName("custom_cta_label") val customCtaLabel: String = "",
+    @SerialName("custom_cta_url") val customCtaUrl: String = "",
+    @SerialName("show_courses") val showCourses: Boolean = true,
+    @SerialName("show_demos") val showDemos: Boolean = true,
+    @SerialName("show_autopay") val showAutopay: Boolean = true
+)

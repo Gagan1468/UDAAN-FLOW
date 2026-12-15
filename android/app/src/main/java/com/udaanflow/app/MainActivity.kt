@@ -4,14 +4,25 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.udaanflow.app.data.AppVersionDto
 import com.udaanflow.app.data.CourseDto
 import com.udaanflow.app.data.UserMe
 import com.udaanflow.app.ui.components.Y2KBackground
@@ -19,7 +30,10 @@ import com.udaanflow.app.ui.components.Y2KBottomNav
 import com.udaanflow.app.ui.screens.*
 import com.udaanflow.app.ui.theme.ThemeState
 import com.udaanflow.app.ui.theme.UdaanFlowTheme
+import com.udaanflow.app.update.AppUpdater
+import com.udaanflow.app.update.InstallResult
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +66,19 @@ class MainActivity : ComponentActivity() {
                 var pendingVerifyEmail by remember { mutableStateOf("") }
                 var pendingDevCode by remember { mutableStateOf<String?>(null) }
                 var selectedCourse by remember { mutableStateOf<CourseDto?>(null) }
+                var availableUpdate by remember { mutableStateOf<AppVersionDto?>(null) }
+                var isDownloadingUpdate by remember { mutableStateOf(false) }
+                var downloadProgress by remember { mutableFloatStateOf(0f) }
+                var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+                var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(Unit) {
+                    runCatching { app.apiClient.getLatestAppVersion() }.onSuccess { remote ->
+                        if (remote.versionCode > BuildConfig.VERSION_CODE && remote.apkUrl.isNotBlank()) {
+                            availableUpdate = remote
+                        }
+                    }
+                }
 
                 val bottomTabs = setOf("home", "enquiries", "schedule", "notifications", "profile")
 
@@ -227,6 +254,103 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+
+                availableUpdate?.let { update ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!update.forceUpdate && !isDownloadingUpdate) {
+                                availableUpdate = null
+                            }
+                        },
+                        title = { Text("Update Available (v${update.versionName})") },
+                        text = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    update.releaseNotes.ifBlank {
+                                        "A new version of Udaan Flow is ready. Update now without losing your login."
+                                    }
+                                )
+                                if (isDownloadingUpdate) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    LinearProgressIndicator(
+                                        progress = { downloadProgress },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("Downloading ${(downloadProgress * 100).toInt()}%...")
+                                }
+                                updateStatusMessage?.let { msg ->
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(msg)
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !isDownloadingUpdate,
+                                onClick = {
+                                    val cached = downloadedApkFile
+                                    if (cached != null && cached.exists()) {
+                                        when (AppUpdater.installApk(this@MainActivity, cached)) {
+                                            InstallResult.NEEDS_PERMISSION -> {
+                                                updateStatusMessage = "Allow 'Install unknown apps' in Settings, then tap Install again."
+                                            }
+                                            InstallResult.FAILED -> {
+                                                downloadedApkFile = null
+                                                updateStatusMessage = "APK file missing. Tap Update Now to re-download."
+                                            }
+                                            InstallResult.LAUNCHED -> {
+                                                updateStatusMessage = "Installer opened. Tap Update to finish."
+                                            }
+                                        }
+                                        return@Button
+                                    }
+                                    scope.launch {
+                                        isDownloadingUpdate = true
+                                        downloadProgress = 0f
+                                        updateStatusMessage = null
+                                        runCatching {
+                                            AppUpdater.downloadApk(this@MainActivity, update.apkUrl) { p ->
+                                                downloadProgress = p
+                                            }
+                                        }.onSuccess { file ->
+                                            downloadedApkFile = file
+                                            when (AppUpdater.installApk(this@MainActivity, file)) {
+                                                InstallResult.NEEDS_PERMISSION -> {
+                                                    updateStatusMessage = "Allow 'Install unknown apps' in Settings, then tap Install."
+                                                }
+                                                InstallResult.FAILED -> {
+                                                    updateStatusMessage = "Could not open downloaded APK."
+                                                }
+                                                InstallResult.LAUNCHED -> {
+                                                    updateStatusMessage = "Installer opened. Tap Update to finish."
+                                                }
+                                            }
+                                        }.onFailure { err ->
+                                            updateStatusMessage = err.message ?: "Download failed."
+                                        }
+                                        isDownloadingUpdate = false
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    when {
+                                        isDownloadingUpdate -> "Downloading..."
+                                        downloadedApkFile != null -> "Install Update"
+                                        else -> "Update Now"
+                                    }
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            if (!update.forceUpdate && !isDownloadingUpdate) {
+                                TextButton(onClick = { availableUpdate = null }) {
+                                    Text("Later")
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }

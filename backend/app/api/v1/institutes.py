@@ -14,6 +14,47 @@ from app.schemas.domain import CourseCreate, CourseOut, CourseUpdate, InstituteO
 
 router = APIRouter(tags=["Institutes & Courses"])
 
+DEFAULT_INSTITUTE_UI = {
+    "brand_title": "",
+    "welcome_banner": "",
+    "accent_hex": "#2563EB",
+    "hero_badge": "",
+    "custom_notice": "",
+    "custom_cta_label": "",
+    "custom_cta_url": "",
+    "show_courses": True,
+    "show_demos": True,
+    "show_autopay": True,
+}
+
+
+def extract_institute_ui(inst: Institute) -> dict:
+    prefs = inst.notification_preferences if isinstance(inst.notification_preferences, dict) else {}
+    saved = prefs.get("ui_config") if isinstance(prefs.get("ui_config"), dict) else {}
+    merged = dict(DEFAULT_INSTITUTE_UI)
+    for k, v in saved.items():
+        if k in merged:
+            merged[k] = v
+    return merged
+
+
+@router.get("/institutes/my-ui")
+async def get_my_institute_ui(
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return custom UI config strictly for the logged-in user's registered institute."""
+    inst = (await db.execute(select(Institute).where(Institute.id == ctx.institute_id))).scalar_one_or_none()
+    if inst is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="INSTITUTE_NOT_FOUND", message="Institute not found.")
+    ui = extract_institute_ui(inst)
+    return {
+        "institute_id": str(inst.id),
+        "institute_name": inst.name,
+        "institute_slug": inst.slug,
+        **ui,
+    }
+
 
 @router.get("/institutes/discover")
 async def discover_institutes(

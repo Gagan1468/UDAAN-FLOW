@@ -1,11 +1,13 @@
 import hmac
 import re
+import uuid
 
 from fastapi import APIRouter, Depends, Header, Request, status
 from pydantic import EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.institutes import extract_institute_ui
 from app.core.audit import write_audit_log
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -162,3 +164,71 @@ async def developer_create_institute(
         "city": inst.city,
         "owner_email": owner_email,
     }
+
+
+class InstituteUiUpdate(StrictSchema):
+    brand_title: str = Field(default="", max_length=80)
+    welcome_banner: str = Field(default="", max_length=220)
+    accent_hex: str = Field(default="#2563EB", pattern=r"^#[0-9A-Fa-f]{6}$")
+    hero_badge: str = Field(default="", max_length=60)
+    custom_notice: str = Field(default="", max_length=320)
+    custom_cta_label: str = Field(default="", max_length=50)
+    custom_cta_url: str = Field(default="", max_length=300)
+    show_courses: bool = True
+    show_demos: bool = True
+    show_autopay: bool = True
+
+
+@router.get("/institutes/{institute_id}")
+async def developer_get_institute(
+    institute_id: uuid.UUID,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    inst = (await db.execute(select(Institute).where(Institute.id == institute_id))).scalar_one_or_none()
+    if inst is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="INSTITUTE_NOT_FOUND", message="Institute not found.")
+    fee = (
+        await db.execute(select(InstituteFeeAccount).where(InstituteFeeAccount.institute_id == inst.id))
+    ).scalar_one_or_none()
+    return {
+        "id": str(inst.id),
+        "name": inst.name,
+        "slug": inst.slug,
+        "city": inst.city,
+        "contact_email": inst.contact_email,
+        "contact_phone": inst.contact_phone,
+        "daily_fee_inr": fee.daily_fee_inr if fee else 35.61,
+        "settlement_upi_vpa": fee.settlement_upi_vpa if fee else "",
+        "ui_config": extract_institute_ui(inst),
+    }
+
+
+@router.put("/institutes/{institute_id}/ui")
+async def developer_update_institute_ui(
+    institute_id: uuid.UUID,
+    payload: InstituteUiUpdate,
+    request: Request,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    inst = (await db.execute(select(Institute).where(Institute.id == institute_id))).scalar_one_or_none()
+    if inst is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="INSTITUTE_NOT_FOUND", message="Institute not found.")
+
+    prefs = dict(inst.notification_preferences) if isinstance(inst.notification_preferences, dict) else {}
+    prefs["ui_config"] = payload.model_dump()
+    inst.notification_preferences = prefs
+
+    await write_audit_log(
+        db,
+        institute_id=inst.id,
+        actor_user_id=None,
+        action="DEVELOPER_INSTITUTE_UI_UPDATED",
+        resource_type="institute",
+        resource_id=inst.id,
+        after_state=prefs["ui_config"],
+        ip_address=request.client.host if request.client else "",
+    )
+    await db.commit()
+    return {"institute_id": str(inst.id), "ui_config": extract_institute_ui(inst)}

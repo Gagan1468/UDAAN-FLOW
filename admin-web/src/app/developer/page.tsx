@@ -318,11 +318,20 @@ export default function DeveloperPanelPage() {
                         {inst.city} • {inst.contact_email} • ₹{inst.daily_fee_inr.toFixed(2)}/day • UPI: {inst.settlement_upi_vpa}
                       </div>
                       <div className="text-slate-400 mt-0.5">
-                        Students: <strong className="text-white">{inst.student_count}</strong> • Enquiries:{" "}
+                        ID: <code className="text-cyan-300">{inst.id}</code> • Students:{" "}
+                        <strong className="text-white">{inst.student_count}</strong> • Enquiries:{" "}
                         <strong className="text-white">{inst.enquiry_count}</strong>
                       </div>
                     </div>
-                    <StatusPill status={inst.is_active ? "ACTIVE" : "SUSPENDED"} />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <StatusPill status={inst.is_active ? "ACTIVE" : "SUSPENDED"} />
+                      <Link
+                        href={`/developer/institutes/${inst.id}`}
+                        className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
+                      >
+                        Customize UI →
+                      </Link>
+                    </div>
                   </div>
                 ))}
               </div>

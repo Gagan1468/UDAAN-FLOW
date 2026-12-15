@@ -59,12 +59,21 @@ fun StudentHomeScreen(
     var courses by remember { mutableStateOf<List<CourseDto>>(emptyList()) }
     var demos by remember { mutableStateOf<List<DemoClassDto>>(emptyList()) }
     var ledger by remember { mutableStateOf(LedgerResponseDto()) }
+    var instUi by remember { mutableStateOf<InstituteUiConfigDto?>(null) }
+    val ctx = LocalContext.current
 
     LaunchedEffect(Unit) {
         runCatching { api.listEnquiries() }.onSuccess { enquiries = it }
         runCatching { api.listCourses() }.onSuccess { courses = it }
         runCatching { api.listDemoClasses() }.onSuccess { demos = it }
         runCatching { api.getAutopayLedger() }.onSuccess { ledger = it }
+        runCatching { api.getMyInstituteUi() }.onSuccess { instUi = it }
+    }
+
+    val customAccent = remember(instUi?.accentHex) {
+        runCatching {
+            Color(android.graphics.Color.parseColor(instUi?.accentHex ?: "#2563EB"))
+        }.getOrElse { Color(0xFF2563EB) }
     }
 
     LazyColumn(
@@ -78,7 +87,22 @@ fun StudentHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("HOME", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Y2KColors.Ink)
+                val headerText = instUi?.brandTitle?.takeIf { it.isNotBlank() }
+                    ?: instUi?.instituteName?.takeIf { it.isNotBlank() }
+                    ?: "HOME"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(headerText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Y2KColors.Ink)
+                    instUi?.heroBadge?.takeIf { it.isNotBlank() }?.let { badge ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(customAccent)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(badge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -100,6 +124,63 @@ fun StudentHomeScreen(
                             .clip(CircleShape)
                             .border(1.dp, Y2KColors.CardBorder, CircleShape)
                     )
+                }
+            }
+        }
+
+        // Institute-Scoped Custom UI Banner & Notice (only visible for this registered institute)
+        instUi?.let { ui ->
+            if (ui.welcomeBanner.isNotBlank() || ui.customNotice.isNotBlank() || ui.customCtaLabel.isNotBlank()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (ui.welcomeBanner.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(customAccent)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(ui.welcomeBanner, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (ui.customNotice.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Y2KColors.CardBg)
+                                    .border(1.dp, Y2KColors.CardBorder, RoundedCornerShape(16.dp))
+                                    .padding(14.dp)
+                            ) {
+                                Column {
+                                    Text("INSTITUTE NOTICE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = customAccent)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(ui.customNotice, fontSize = 13.sp, color = Y2KColors.Ink)
+                                }
+                            }
+                        }
+                        if (ui.customCtaLabel.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(customAccent)
+                                    .clickable {
+                                        val url = ui.customCtaUrl.trim()
+                                        if (url.startsWith("http://") || url.startsWith("https://")) {
+                                            runCatching {
+                                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(ui.customCtaLabel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             }
         }

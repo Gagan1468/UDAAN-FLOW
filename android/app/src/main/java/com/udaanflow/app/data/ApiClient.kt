@@ -245,4 +245,10 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
             """{"billing_date":"$billingDate","tx_ref":"$txRef","upi_txn_id":$txnJson,"payment_method":"$paymentMethod"}"""
         )
     }
+
+    suspend fun getLatestAppVersion(): AppVersionDto =
+        request("GET", "/app/version", authenticated = false)
+
+    suspend fun getMyInstituteUi(): InstituteUiConfigDto =
+        request("GET", "/institutes/my-ui")
 }
