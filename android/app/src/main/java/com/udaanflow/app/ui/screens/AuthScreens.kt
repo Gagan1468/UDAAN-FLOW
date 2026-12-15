@@ -130,7 +130,11 @@ fun SplashScreen(hasSession: Boolean, onDone: (Boolean) -> Unit) {
 
 // 2. Onboarding Screen (Clean Photo-2 Layout)
 @Composable
-fun OnboardingScreen(onGetStarted: () -> Unit, onLogin: () -> Unit) {
+fun OnboardingScreen(
+    deactivatedMessage: String? = null,
+    onGetStarted: () -> Unit,
+    onLogin: () -> Unit
+) {
     Y2KBackground {
         Column(
             modifier = Modifier
@@ -180,8 +184,33 @@ fun OnboardingScreen(onGetStarted: () -> Unit, onLogin: () -> Unit) {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!deactivatedMessage.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFFEF2F2))
+                            .border(1.dp, Color(0xFFEF4444), RoundedCornerShape(14.dp))
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Text(
+                                "Institute Deactivated",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB91C1C)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                deactivatedMessage,
+                                fontSize = 12.sp,
+                                color = Color(0xFF7F1D1D)
+                            )
+                        }
+                    }
+                }
                 Y2KGlossyButton(
-                    text = "Get Started",
+                    text = "Get Started (Sign Up)",
                     onClick = onGetStarted,
                     modifier = Modifier.fillMaxWidth()
                 )

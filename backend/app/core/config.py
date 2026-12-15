@@ -54,8 +54,8 @@ class Settings(BaseSettings):
     developer_panel_key: str = ""
 
     # Mobile App Auto-Updater metadata
-    mobile_latest_version_code: int = 3
-    mobile_latest_version_name: str = "1.0.3"
+    mobile_latest_version_code: int = 4
+    mobile_latest_version_name: str = "1.0.4"
     mobile_apk_download_url: str = "https://udaan-flow.vercel.app/downloads/udaan-flow.apk"
     mobile_release_notes: str = "In-app auto-updater, UI polish, and stability improvements."
     mobile_force_update: bool = False

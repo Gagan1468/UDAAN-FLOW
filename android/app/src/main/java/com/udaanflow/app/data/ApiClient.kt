@@ -18,6 +18,7 @@ class ApiException(val statusCode: Int, val code: String, override val message: 
 class ApiClient(private val tokenStore: SecureTokenStore) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+    var onInstituteDeactivated: ((String) -> Unit)? = null
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -45,10 +46,19 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
             val raw = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
                 val parsed = runCatching { json.decodeFromString<ApiErrorBody>(raw) }.getOrNull()
+                val errCode = parsed?.error?.code ?: "REQUEST_FAILED"
+                val errMsg = parsed?.error?.message ?: "Request failed (${resp.code})"
+                if (authenticated && errCode == "INSTITUTE_DEACTIVATED") {
+                    tokenStore.clearAccessToken()
+                    tokenStore.clearCachedUser()
+                    withContext(Dispatchers.Main) {
+                        onInstituteDeactivated?.invoke(errMsg)
+                    }
+                }
                 throw ApiException(
                     statusCode = resp.code,
-                    code = parsed?.error?.code ?: "REQUEST_FAILED",
-                    message = parsed?.error?.message ?: "Request failed (${resp.code})"
+                    code = errCode,
+                    message = errMsg
                 )
             }
             if (T::class == Unit::class) return@withContext Unit as T

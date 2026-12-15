@@ -134,6 +134,19 @@ async def get_auth_context(
 
     if session.institute_id is not None:
         await set_tenant_context(db, session.institute_id)
+        inst = (
+            await db.execute(select(Institute).where(Institute.id == session.institute_id))
+        ).scalar_one_or_none()
+        if inst is None or (
+            isinstance(inst.notification_preferences, dict)
+            and inst.notification_preferences.get("is_active") is False
+        ):
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="INSTITUTE_DEACTIVATED",
+                message="This institute has been deactivated. Please sign in or sign up with another institute.",
+            )
+
         membership_row = (
             await db.execute(
                 select(Membership, Role)
@@ -198,9 +211,6 @@ async def get_auth_context(
             and role_code in (RoleCode.INSTITUTE_OWNER, RoleCode.ADMINISTRATOR)
             and not session.ip_recovery_verified
         ):
-            inst = (
-                await db.execute(select(Institute).where(Institute.id == session.institute_id))
-            ).scalar_one_or_none()
             if inst and inst.ip_allowlist_enabled:
                 client_ip = get_client_ip(request)
                 if not _ip_in_allowlist(client_ip, inst.ip_allowlist_cidrs):

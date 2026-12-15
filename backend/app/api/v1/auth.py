@@ -334,6 +334,20 @@ async def login(
     institute_id = membership_row[0].institute_id if membership_row else None
     role_code = membership_row[1].code if membership_row else None
 
+    if institute_id is not None:
+        inst_check = (
+            await db.execute(select(Institute).where(Institute.id == institute_id))
+        ).scalar_one_or_none()
+        if inst_check is None or (
+            isinstance(inst_check.notification_preferences, dict)
+            and inst_check.notification_preferences.get("is_active") is False
+        ):
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="INSTITUTE_DEACTIVATED",
+                message="This institute has been deactivated. Please sign in or sign up with another institute.",
+            )
+
     # Check device registration if supplied
     device_id: uuid.UUID | None = None
     if payload.device_registration_id:

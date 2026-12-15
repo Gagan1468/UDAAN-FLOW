@@ -71,8 +71,18 @@ class MainActivity : ComponentActivity() {
                 var downloadProgress by remember { mutableFloatStateOf(0f) }
                 var downloadedApkFile by remember { mutableStateOf<File?>(null) }
                 var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+                var deactivatedNotice by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(Unit) {
+                    app.apiClient.onInstituteDeactivated = { msg ->
+                        app.tokenStore.clearAccessToken()
+                        app.tokenStore.clearCachedUser()
+                        currentUser = null
+                        deactivatedNotice = msg
+                        navController.navigate("onboarding") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
                     runCatching { app.apiClient.getLatestAppVersion() }.onSuccess { remote ->
                         if (remote.versionCode > BuildConfig.VERSION_CODE && remote.apkUrl.isNotBlank()) {
                             availableUpdate = remote
@@ -128,8 +138,15 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("onboarding") {
                                     OnboardingScreen(
-                                        onGetStarted = { navController.navigate("discover") },
-                                        onLogin = { navController.navigate("login") }
+                                        deactivatedMessage = deactivatedNotice,
+                                        onGetStarted = {
+                                            deactivatedNotice = null
+                                            navController.navigate("discover")
+                                        },
+                                        onLogin = {
+                                            deactivatedNotice = null
+                                            navController.navigate("login")
+                                        }
                                     )
                                 }
                                 composable("discover") {
