@@ -16,30 +16,55 @@ const ADMIN_URL = (
 
 type ModalKey = "story" | "platforms" | "identity" | "invite" | "privacy" | "contract" | null;
 
-const MODAL_CONTENT: Record<Exclude<ModalKey, null>, { title: string; body: string }> = {
+const MODAL_CONTENT: Record<Exclude<ModalKey, null>, { title: string; body: string; points?: string[] }> = {
   story: {
-    title: "Story — Udaan Flow",
-    body: "Udaan Flow is built for coaching institutes across India to unify admission enquiries, demo class scheduling, staff accountability, and attendance-gated daily fee autopay under one secure multi-tenant platform.",
+    title: "Udaan Flow — By Udaan Tech Solutions",
+    body: "Every Presence Counts. Every Rupee Flows. Udaan Flow is an all-in-one Smart Institute Operating System built by Udaan Tech Solutions to replace manual attendance registers, scattered Excel sheets, and delayed fee follow-ups.",
+    points: [
+      "1-Tap Digital Admissions: Institute discovery, course browsing, enquiry tracking, and demo class scheduling.",
+      "Face & Daily Attendance: Fast Present/Absent marking with Admin-configured holiday exclusions.",
+      "Pay-Per-Present UPI & QR Settlement: Parents pay daily fees securely via UPI or custom institute QR with instant digital receipts.",
+      "Dedicated Parent & Student Modes: OTP-verified parent-ward linking, growth tracking, and transparent fee ledgers.",
+      "Per-Institute Custom UI: Every institute can customize its own in-app UI (branding, banners, notices, accent color, action links) without affecting default features or other institutes.",
+      "In-App Auto-Updater & Persistent Login: Seamless updates directly inside the Android app with zero session loss.",
+    ],
   },
   platforms: {
-    title: "Platforms",
-    body: "Available on Android (Jetpack Compose + Keystore security) for students and parents, and on the Restricted Web Admin Portal (port 3000) for institute owners, administrators, and admission staff.",
+    title: "Platforms & Architecture",
+    body: "Udaan Flow runs 24/7 in the cloud across native Android, a Restricted Web Admin Portal, and a Multi-Institute Developer Console.",
+    points: [
+      "Android App (v1.0.4): Native Jetpack Compose app with EncryptedSharedPreferences, in-app APK auto-updater, and instant institute-scoped UI theming.",
+      "Admin Web Portal: Live collection analytics, custom daily fee configuration, holiday calendar, QR management, and parent-link approvals.",
+      "Developer Console: Provision new coaching institutes, assign unique IDs, toggle active/deactivated status, and customize per-institute app UI.",
+      "24/7 Cloud Backend: FastAPI + PostgreSQL + Redis hosted continuously with zero local server setup required.",
+    ],
   },
   identity: {
-    title: "Security & Identity",
-    body: "Protected by Argon2id hashing, mandatory TOTP MFA for owners and administrators, PostgreSQL Row-Level Security tenant isolation, 50m GPS + Wi-Fi BSSID check-in, and DPDP Act minor-privacy controls.",
+    title: "Security, Isolation & Identity",
+    body: "Built with enterprise-grade multi-tenant isolation and strict verification across every role.",
+    points: [
+      "Mandatory TOTP MFA & CSRF protection for Institute Owners and Administrators.",
+      "OTP-authenticated parent-student linking to prevent unauthorized ward switching.",
+      "Automatic app logout & 'Institute Deactivated' protection when an institute is deactivated.",
+      "Argon2id password hashing, PostgreSQL Row-Level Security, and DPDP minor-privacy controls.",
+    ],
   },
   invite: {
-    title: "Institute Invite Key",
-    body: "Institute staff and administrators are onboarded via formal Owner appointment. Download the Udaan Flow Android app to join your institute as a student or guardian, or sign in to the Admin Portal.",
+    title: "Institute Onboarding & Access",
+    body: "Institutes are provisioned by Udaan Tech Solutions with their own unique Institute ID, daily fee rate, UPI QR, and customizable app UI.",
+    points: [
+      "Students & Parents: Download the Android APK from the top bar, discover your institute, and sign up.",
+      "Institute Directors & Staff: Click 'Access Admin Portal' or 'Sign In' to manage admissions, fees, and attendance.",
+      "Need an institute demo or custom UI setup? Contact gamerhustle12@gmail.com.",
+    ],
   },
   privacy: {
     title: "Privacy Notice",
-    body: "Udaan Flow collects only information necessary for coaching admissions and attendance-verified fee processing. We never collect Aadhaar numbers and never use student data for advertising or unrelated model training.",
+    body: "Udaan Flow collects only the information necessary for coaching admissions, attendance tracking, and attendance-verified fee settlement. We never collect Aadhaar numbers and never sell or share student data.",
   },
   contract: {
     title: "Service Contract",
-    body: "Each institute's data is strictly isolated. Attendance-gated daily autopay (e.g. ₹35.61/day) requires explicit student or guardian consent and automatically skips Owner-approved holidays and absent days.",
+    body: "Each institute's data and custom UI are strictly isolated. Pay-per-present UPI/QR settlement requires explicit student or guardian consent and automatically skips Owner-approved holidays and absent days.",
   },
 };
 
@@ -267,6 +292,13 @@ export default function UdaanFlowLandingPage() {
           <div className="modal-dialog">
             <h2 className="modal-dialog__title">{MODAL_CONTENT[activeModal].title}</h2>
             <p className="modal-dialog__body">{MODAL_CONTENT[activeModal].body}</p>
+            {MODAL_CONTENT[activeModal].points && (
+              <ul style={{ margin: "12px 0 16px", paddingLeft: "18px", fontSize: "13px", lineHeight: 1.55, color: "rgba(255,255,255,0.78)" }}>
+                {MODAL_CONTENT[activeModal].points.map((pt) => (
+                  <li key={pt} style={{ marginBottom: "6px" }}>{pt}</li>
+                ))}
+              </ul>
+            )}
             <button type="button" className="btn btn--solid" onClick={() => setActiveModal(null)}>
               Close
             </button>
