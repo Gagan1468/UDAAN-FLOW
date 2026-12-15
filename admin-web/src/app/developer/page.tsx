@@ -108,6 +108,39 @@ export default function DeveloperPanelPage() {
     }
   }
 
+  async function handleToggleStatus(inst: DevInstitute) {
+    setError(null);
+    setMsg(null);
+    try {
+      const nextActive = !inst.is_active;
+      await apiFetch(`/developer/institutes/${inst.id}/status`, {
+        method: "PATCH",
+        headers: { "X-Developer-Key": devKey.trim() },
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      setMsg(`${inst.name} is now ${nextActive ? "ACTIVE" : "DEACTIVATED"}.`);
+      await loadInstitutes(devKey.trim());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update institute status.");
+    }
+  }
+
+  async function handleDeleteInstitute(inst: DevInstitute) {
+    if (!window.confirm(`Permanently delete "${inst.name}" (${inst.slug}) and all its data?`)) return;
+    setError(null);
+    setMsg(null);
+    try {
+      await apiFetch(`/developer/institutes/${inst.id}`, {
+        method: "DELETE",
+        headers: { "X-Developer-Key": devKey.trim() },
+      });
+      setMsg(`Deleted institute "${inst.name}".`);
+      await loadInstitutes(devKey.trim());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete institute.");
+    }
+  }
+
   return (
     <div className="min-h-screen relative isolate p-6">
       <div className="uf-motion-bg" aria-hidden="true">
@@ -323,7 +356,7 @@ export default function DeveloperPanelPage() {
                         <strong className="text-white">{inst.enquiry_count}</strong>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <StatusPill status={inst.is_active ? "ACTIVE" : "SUSPENDED"} />
                       <Link
                         href={`/developer/institutes/${inst.id}`}
@@ -331,6 +364,20 @@ export default function DeveloperPanelPage() {
                       >
                         Customize UI →
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(inst)}
+                        className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20"
+                      >
+                        {inst.is_active ? "Deactivate" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteInstitute(inst)}
+                        className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                 ))}

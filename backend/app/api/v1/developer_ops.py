@@ -71,6 +71,7 @@ async def developer_list_institutes(
         enquiry_count = (
             await db.execute(select(func.count(Enquiry.id)).where(Enquiry.institute_id == inst.id))
         ).scalar_one()
+        prefs = inst.notification_preferences if isinstance(inst.notification_preferences, dict) else {}
         results.append(
             {
                 "id": str(inst.id),
@@ -79,7 +80,7 @@ async def developer_list_institutes(
                 "city": inst.city,
                 "contact_email": inst.contact_email,
                 "contact_phone": inst.contact_phone,
-                "is_active": getattr(inst, "status", "ACTIVE") == "ACTIVE",
+                "is_active": bool(prefs.get("is_active", True)),
                 "daily_fee_inr": fee.daily_fee_inr if fee else 35.61,
                 "settlement_upi_vpa": fee.settlement_upi_vpa if fee else "",
                 "student_count": student_count,
@@ -232,3 +233,51 @@ async def developer_update_institute_ui(
     )
     await db.commit()
     return {"institute_id": str(inst.id), "ui_config": extract_institute_ui(inst)}
+
+
+class InstituteStatusUpdate(StrictSchema):
+    is_active: bool
+
+
+@router.patch("/institutes/{institute_id}/status")
+async def developer_toggle_institute_status(
+    institute_id: uuid.UUID,
+    payload: InstituteStatusUpdate,
+    request: Request,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    inst = (await db.execute(select(Institute).where(Institute.id == institute_id))).scalar_one_or_none()
+    if inst is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="INSTITUTE_NOT_FOUND", message="Institute not found.")
+
+    prefs = dict(inst.notification_preferences) if isinstance(inst.notification_preferences, dict) else {}
+    prefs["is_active"] = payload.is_active
+    inst.notification_preferences = prefs
+
+    await write_audit_log(
+        db,
+        institute_id=inst.id,
+        actor_user_id=None,
+        action="DEVELOPER_INSTITUTE_STATUS_UPDATED",
+        resource_type="institute",
+        resource_id=inst.id,
+        after_state={"is_active": payload.is_active},
+        ip_address=request.client.host if request.client else "",
+    )
+    await db.commit()
+    return {"id": str(inst.id), "is_active": payload.is_active}
+
+
+@router.delete("/institutes/{institute_id}")
+async def developer_delete_institute(
+    institute_id: uuid.UUID,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    inst = (await db.execute(select(Institute).where(Institute.id == institute_id))).scalar_one_or_none()
+    if inst is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="INSTITUTE_NOT_FOUND", message="Institute not found.")
+    await db.delete(inst)
+    await db.commit()
+    return {"deleted": True, "id": str(institute_id)}

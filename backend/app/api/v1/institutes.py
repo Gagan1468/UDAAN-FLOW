@@ -61,7 +61,14 @@ async def discover_institutes(
     city: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Institute.id, Institute.name, Institute.slug, Institute.city, Institute.contact_phone)
+    stmt = select(
+        Institute.id,
+        Institute.name,
+        Institute.slug,
+        Institute.city,
+        Institute.contact_phone,
+        Institute.notification_preferences,
+    )
     if city:
         stmt = stmt.where(Institute.city.ilike(f"%{city.strip()}%"))
     rows = (await db.execute(stmt.limit(50))).all()
@@ -74,6 +81,7 @@ async def discover_institutes(
             "contact_phone": r.contact_phone,
         }
         for r in rows
+        if not isinstance(r.notification_preferences, dict) or r.notification_preferences.get("is_active", True)
     ]
 
 
