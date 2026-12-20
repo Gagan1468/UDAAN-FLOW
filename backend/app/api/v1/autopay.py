@@ -439,6 +439,8 @@ async def _sync_face_attendance_folder(
     folder_path: str,
 ) -> dict:
     """Read-only sync of <name>_<YYYY-MM-DD>.txt files from the external Face Attendance folder."""
+    if not folder_path.strip():
+        return {"synced_count": 0, "matched_files": 0, "folder_found": False}
     root = Path(folder_path)
     if not root.exists() or not root.is_dir():
         return {"synced_count": 0, "matched_files": 0, "folder_found": False}
@@ -451,7 +453,15 @@ async def _sync_face_attendance_folder(
             .where(Membership.institute_id == institute_id, Membership.status == "ACTIVE")
         )
     ).scalars().all()
-    by_name = {u.full_name.strip().lower(): u for u in members}
+    name_counts: dict[str, int] = {}
+    for u in members:
+        key = u.full_name.strip().lower()
+        name_counts[key] = name_counts.get(key, 0) + 1
+    by_name = {
+        u.full_name.strip().lower(): u
+        for u in members
+        if name_counts[u.full_name.strip().lower()] == 1
+    }
 
     fee_acct = (
         await db.execute(
@@ -871,19 +881,25 @@ async def cloud_attendance_webhook(
     key_obj.last_used_at = utcnow()
     institute_id = key_obj.institute_id
 
-    student = (
-        await db.execute(
-            select(User)
-            .join(Membership, Membership.user_id == User.id)
-            .where(
-                Membership.institute_id == institute_id,
-                Membership.status == "ACTIVE",
-                func.lower(User.full_name) == payload.student_name.strip().lower(),
-            )
-        )
-    ).scalar_one_or_none()
-    if student is None:
+    lookup = (
+        select(User)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.institute_id == institute_id, Membership.status == "ACTIVE")
+    )
+    if payload.student_id is not None:
+        lookup = lookup.where(User.id == payload.student_id)
+    else:
+        lookup = lookup.where(func.lower(User.full_name) == (payload.student_name or "").strip().lower())
+    matches = (await db.execute(lookup)).scalars().unique().all()
+    if not matches:
         raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="STUDENT_NOT_FOUND", message="Student not found in institute.")
+    if len(matches) > 1:
+        raise AppError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="AMBIGUOUS_STUDENT_NAME",
+            message="More than one student has this name. Send student_id instead.",
+        )
+    student = matches[0]
 
     existing = (
         await db.execute(

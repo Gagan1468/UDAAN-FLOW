@@ -1,8 +1,9 @@
+import re
 import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, field_validator, model_validator
 
 from app.schemas.common import StrictSchema
 
@@ -237,8 +238,23 @@ class PrivacyRequestCreate(StrictSchema):
     details: str = Field(min_length=5, max_length=1000)
 
 
+_UPI_VPA_RE = re.compile(r"^[a-zA-Z0-9.\-_]{2,100}@[a-zA-Z][a-zA-Z0-9]{1,63}$")
+
+
+def validate_upi_vpa(value: str) -> str:
+    value = value.strip()
+    if not _UPI_VPA_RE.fullmatch(value):
+        raise ValueError("Enter a valid UPI ID such as name@bank.")
+    return value
+
+
 class InstituteFeeAccountUpsert(StrictSchema):
     settlement_upi_vpa: str = Field(min_length=5, max_length=120)
+
+    @field_validator("settlement_upi_vpa")
+    @classmethod
+    def _check_vpa(cls, v: str) -> str:
+        return validate_upi_vpa(v)
     account_holder_name: str = Field(min_length=2, max_length=140)
     bank_ifsc: str = Field(default="", max_length=20)
     account_last4: str = Field(default="0000", min_length=4, max_length=4)
@@ -359,10 +375,18 @@ class ConnectorKeyOut(StrictSchema):
 
 
 class AttendanceWebhookPayload(StrictSchema):
-    student_name: str = Field(min_length=1, max_length=140)
+    # Prefer student_id: names are not unique, and this payload moves money.
+    student_id: uuid.UUID | None = None
+    student_name: str | None = Field(default=None, min_length=1, max_length=140)
     attendance_date: date
     status: Literal["PRESENT", "ABSENT"] = "PRESENT"
     source: str = Field(default="cloud-face-attendance", min_length=2, max_length=80)
+
+    @model_validator(mode="after")
+    def _require_identifier(self) -> "AttendanceWebhookPayload":
+        if self.student_id is None and not (self.student_name and self.student_name.strip()):
+            raise ValueError("Provide student_id (preferred) or student_name.")
+        return self
 
 
 class GeofenceCheckInRequest(StrictSchema):

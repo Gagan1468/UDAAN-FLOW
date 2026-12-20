@@ -257,6 +257,7 @@ data class AppVersionDto(
     @SerialName("version_code") val versionCode: Int,
     @SerialName("version_name") val versionName: String,
     @SerialName("apk_url") val apkUrl: String,
+    @SerialName("apk_sha256") val apkSha256: String = "",
     @SerialName("release_notes") val releaseNotes: String = "",
     @SerialName("force_update") val forceUpdate: Boolean = false
 )

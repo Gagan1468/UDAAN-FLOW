@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                                         downloadProgress = 0f
                                         updateStatusMessage = null
                                         runCatching {
-                                            AppUpdater.downloadApk(this@MainActivity, update.apkUrl) { p ->
+                                            AppUpdater.downloadApk(this@MainActivity, update.apkUrl, update.apkSha256) { p ->
                                                 downloadProgress = p
                                             }
                                         }.onSuccess { file ->

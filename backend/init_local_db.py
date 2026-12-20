@@ -81,7 +81,7 @@ async def main() -> None:
             db.add(
                 InstituteFeeAccount(
                     institute_id=inst.id,
-                    settlement_upi_vpa="chad.gagan@fam",
+                    settlement_upi_vpa="demo@upi",  # local demo data only
                     account_holder_name="Udaan Excellence Academy",
                     bank_ifsc="UTIB0000123",
                     account_last4="8899",

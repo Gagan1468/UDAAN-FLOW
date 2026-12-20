@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 enum class InstallResult {
@@ -31,6 +32,7 @@ object AppUpdater {
     suspend fun downloadApk(
         context: Context,
         apkUrl: String,
+        expectedSha256: String = "",
         onProgress: (Float) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
@@ -38,6 +40,7 @@ object AppUpdater {
         val outFile = File(dir, "udaanflow-update.apk")
         if (outFile.exists()) outFile.delete()
 
+        val digest = MessageDigest.getInstance("SHA-256")
         val request = Request.Builder().url(apkUrl).build()
         downloadClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
@@ -54,6 +57,7 @@ object AppUpdater {
                         val read = input.read(buffer)
                         if (read == -1) break
                         output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
                         downloaded += read
                         if (totalBytes > 0) {
                             onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
@@ -61,6 +65,14 @@ object AppUpdater {
                     }
                     output.flush()
                 }
+            }
+        }
+        val expected = expectedSha256.trim().lowercase()
+        if (expected.isNotEmpty()) {
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual != expected) {
+                outFile.delete()
+                throw SecurityException("APK SHA-256 integrity check failed.")
             }
         }
         onProgress(1f)

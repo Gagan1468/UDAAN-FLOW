@@ -55,7 +55,7 @@ export default function DeveloperPanelPage() {
   const [ownerFullName, setOwnerFullName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
-  const [settlementUpi, setSettlementUpi] = useState("chad.gagan@fam");
+  const [settlementUpi, setSettlementUpi] = useState("");
   const [dailyFee, setDailyFee] = useState("35.61");
 
   const loadInstitutes = useCallback(async (keyToUse: string) => {
@@ -340,7 +340,7 @@ export default function DeveloperPanelPage() {
                   />
                   <input
                     required
-                    placeholder="Settlement UPI VPA"
+                    placeholder="Institute's own UPI ID (e.g. name@bank)"
                     value={settlementUpi}
                     onChange={(e) => setSettlementUpi(e.target.value)}
                     className="rounded-xl border px-3 py-2 text-sm"

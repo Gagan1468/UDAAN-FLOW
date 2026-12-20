@@ -1,5 +1,6 @@
 import asyncio
 import os
+import uuid
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -34,6 +35,14 @@ def load_known_faces() -> None:
             known_names.append(img_path.stem)
 
 
+def _identity_fields(label: str) -> dict:
+    """Name a face file <student_uuid>.jpg so the API matches by ID, not by (non-unique) name."""
+    try:
+        return {"student_id": str(uuid.UUID(label))}
+    except ValueError:
+        return {"student_name": label}
+
+
 async def push_attendance_webhook(student_name: str, attendance_date: str) -> None:
     if not ATTENDANCE_API_KEY:
         return
@@ -41,7 +50,7 @@ async def push_attendance_webhook(student_name: str, attendance_date: str) -> No
         await client.post(
             UDAAN_WEBHOOK_URL,
             json={
-                "student_name": student_name,
+                **_identity_fields(student_name),
                 "attendance_date": attendance_date,
                 "status": "PRESENT",
                 "source": "cloud-face-attendance",

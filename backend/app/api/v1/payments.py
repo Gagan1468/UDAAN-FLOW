@@ -259,7 +259,11 @@ async def razorpay_webhook(
         ).scalar_one_or_none()
         if tx is not None:
             if event_type == "payment.captured":
-                tx.status = "CAPTURED"
+                captured_amount = payment_entity.get("amount")
+                if captured_amount is not None and int(captured_amount) != int(tx.amount_paise):
+                    tx.status = "AMOUNT_MISMATCH"
+                else:
+                    tx.status = "CAPTURED"
                 tx.gateway_payment_id = payment_id
             elif event_type == "payment.failed":
                 tx.status = "FAILED"

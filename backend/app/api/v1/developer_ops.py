@@ -3,7 +3,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, Header, Request, status
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from app.core.seed import seed_rbac
 from app.core.security import hash_password
 from app.models.entities import AuditLog, Enquiry, Institute, InstituteFeeAccount, Membership, Role, User
 from app.schemas.common import StrictSchema
+from app.schemas.domain import validate_upi_vpa
 
 router = APIRouter(prefix="/developer", tags=["Developer Panel"])
 
@@ -46,7 +47,13 @@ class DeveloperInstituteCreate(StrictSchema):
     owner_full_name: str = Field(min_length=2, max_length=120)
     owner_email: EmailStr
     owner_password: str = Field(min_length=10, max_length=128)
-    settlement_upi_vpa: str = Field(default="chad.gagan@fam", min_length=5, max_length=120)
+    settlement_upi_vpa: str = Field(min_length=5, max_length=120)
+
+    @field_validator("settlement_upi_vpa")
+    @classmethod
+    def _check_vpa(cls, v: str) -> str:
+        return validate_upi_vpa(v)
+
     daily_fee_inr: float = Field(default=35.61, ge=1.0, le=10000.0)
 
 

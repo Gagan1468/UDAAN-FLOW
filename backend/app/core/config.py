@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # File upload constraints
     upload_dir: str = "./storage/auth_docs"
     max_upload_bytes: int = 5 * 1024 * 1024  # 5 MB
-    face_attendance_dir: str = r"C:\Users\gamer\Downloads\face_attendance\attendance_txt"
+    face_attendance_dir: str = ""  # optional local folder sync; empty disables it
 
     # Real Payment Gateway (Razorpay) — set via environment variables, never hardcoded
     razorpay_key_id: str = ""
@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     mobile_latest_version_code: int = 6
     mobile_latest_version_name: str = "1.0.6"
     mobile_apk_download_url: str = "https://udaan-flow.vercel.app/downloads/udaan-flow.apk"
+    mobile_apk_sha256: str = "e598e2f17153284e4e9cfdfb549c5b3f82adecf7d74080cd963b08b5626a4b8b"
     mobile_release_notes: str = "Teacher/Staff attendance mode, real-time Email/WhatsApp alerts, and Play Store release signing."
     mobile_force_update: bool = False
 

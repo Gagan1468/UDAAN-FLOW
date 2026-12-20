@@ -67,12 +67,16 @@ export default function DashboardPage() {
       setFeeErr("Enter a valid daily fee between ₹1 and ₹10,000.");
       return;
     }
+    if (!feeAccount?.settlement_upi_vpa) {
+      setFeeErr("Set the institute's settlement UPI ID in the Autopay page before changing the daily fee.");
+      return;
+    }
     setFeeSaving(true);
     try {
       const updated = await apiFetch<FeeAccount>("/autopay/institute-account", {
         method: "PUT",
         body: JSON.stringify({
-          settlement_upi_vpa: feeAccount?.settlement_upi_vpa || "chad.gagan@fam",
+          settlement_upi_vpa: feeAccount.settlement_upi_vpa,
           account_holder_name: feeAccount?.account_holder_name || "Udaan Flow Institute",
           bank_ifsc: feeAccount?.bank_ifsc || "",
           account_last4: feeAccount?.account_last4 || "0000",
@@ -181,7 +185,7 @@ export default function DashboardPage() {
                 Current Rate: ₹{(feeAccount?.daily_fee_inr ?? 35.61).toFixed(2)} / day
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Settlement UPI: <span className="text-slate-200">{feeAccount?.settlement_upi_vpa || "chad.gagan@fam"}</span> • Changes apply immediately to student UPI Autopay & attendance deductions.
+                Settlement UPI: <span className="text-slate-200">{feeAccount?.settlement_upi_vpa || "Not configured"}</span> • Changes apply immediately to student UPI Autopay & attendance deductions.
               </p>
             </div>
 

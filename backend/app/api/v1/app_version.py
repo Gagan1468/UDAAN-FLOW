@@ -15,6 +15,7 @@ class AppVersionResponse(BaseModel):
     version_code: int
     version_name: str
     apk_url: str
+    apk_sha256: str = ""
     release_notes: str
     force_update: bool
 
@@ -40,6 +41,7 @@ async def get_latest_app_version() -> AppVersionResponse:
         version_code=settings.mobile_latest_version_code,
         version_name=settings.mobile_latest_version_name,
         apk_url=settings.mobile_apk_download_url,
+        apk_sha256=settings.mobile_apk_sha256,
         release_notes=settings.mobile_release_notes,
         force_update=settings.mobile_force_update,
     )
