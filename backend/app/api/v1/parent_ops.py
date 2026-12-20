@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, get_auth_context, get_client_ip
+from app.core.alerts import send_email_alert
 from app.core.audit import write_audit_log
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -170,6 +171,12 @@ async def request_student_change(
         ip_address=get_client_ip(request),
     )
     await db.commit()
+
+    await send_email_alert(
+        ctx.user.email,
+        "Udaan Flow — Student Switch OTP",
+        f"Your OTP to change your linked student on Udaan Flow is: {otp}\n\nValid for 10 minutes.",
+    )
 
     email = ctx.user.email
     local, _, domain = email.partition("@")

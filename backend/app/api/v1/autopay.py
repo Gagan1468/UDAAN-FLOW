@@ -9,7 +9,10 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pydantic import BaseModel, Field
+
 from app.api.deps import AuthContext, get_auth_context, get_client_ip, require_owner, require_permissions
+from app.core.alerts import notify_student_and_guardians
 from app.core.audit import write_audit_log
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -1348,3 +1351,111 @@ async def list_institute_mandates(
         }
         for m, full_name, email in rows
     ]
+
+
+class StaffMarkAttendanceRequest(BaseModel):
+    student_user_id: uuid.UUID
+    status: str = Field(pattern="^(PRESENT|ABSENT)$")
+
+
+def _require_staff_role(ctx: AuthContext) -> None:
+    if ctx.role not in (RoleCode.INSTITUTE_OWNER, RoleCode.ADMINISTRATOR, RoleCode.ADMISSION_STAFF):
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="STAFF_ROLE_REQUIRED",
+            message="Teacher or staff role is required.",
+        )
+
+
+@router.get("/autopay/staff/students")
+async def staff_list_students_for_attendance(
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_staff_role(ctx)
+    today = date.today()
+    rows = (
+        await db.execute(
+            select(User.id, User.full_name, User.email)
+            .join(Membership, Membership.user_id == User.id)
+            .join(Role, Role.id == Membership.role_id)
+            .where(
+                Membership.institute_id == ctx.institute_id,
+                Membership.status == "ACTIVE",
+                Role.code == RoleCode.STUDENT.value,
+            )
+            .order_by(User.full_name.asc())
+        )
+    ).all()
+
+    att_rows = (
+        await db.execute(
+            select(AttendanceRecord.student_user_id, AttendanceRecord.status).where(
+                AttendanceRecord.institute_id == ctx.institute_id,
+                AttendanceRecord.attendance_date == today,
+            )
+        )
+    ).all()
+    att_map = {uid: st for uid, st in att_rows}
+    return [
+        {
+            "student_user_id": str(uid),
+            "full_name": full_name,
+            "email": email,
+            "today_status": att_map.get(uid, "NOT_MARKED"),
+        }
+        for uid, full_name, email in rows
+    ]
+
+
+@router.post("/autopay/staff/mark-attendance")
+async def staff_mark_student_attendance(
+    payload: StaffMarkAttendanceRequest,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_staff_role(ctx)
+    today = date.today()
+    att = (
+        await db.execute(
+            select(AttendanceRecord).where(
+                AttendanceRecord.institute_id == ctx.institute_id,
+                AttendanceRecord.student_user_id == payload.student_user_id,
+                AttendanceRecord.attendance_date == today,
+            )
+        )
+    ).scalar_one_or_none()
+    if att is None:
+        att = AttendanceRecord(
+            institute_id=ctx.institute_id,
+            student_user_id=payload.student_user_id,
+            attendance_date=today,
+            status=payload.status,
+            source="STAFF_MOBILE",
+        )
+        db.add(att)
+    else:
+        att.status = payload.status
+        att.source = "STAFF_MOBILE"
+
+    await write_audit_log(
+        db,
+        institute_id=ctx.institute_id,
+        actor_user_id=ctx.user.id,
+        action="STAFF_MOBILE_ATTENDANCE_MARKED",
+        resource_type="attendance_record",
+        resource_id=payload.student_user_id,
+        after_state={"status": payload.status, "date": today.isoformat()},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+
+    await notify_student_and_guardians(
+        db,
+        institute_id=ctx.institute_id,
+        student_user_id=payload.student_user_id,
+        subject=f"Udaan Flow Attendance: {payload.status} ({today.isoformat()})",
+        message=f"Attendance update for {today.isoformat()}: Marked {payload.status} by {ctx.user.full_name}.",
+    )
+    return {"student_user_id": str(payload.student_user_id), "status": payload.status, "date": today.isoformat()}

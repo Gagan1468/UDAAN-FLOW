@@ -1,5 +1,6 @@
 # Python / Backend
 backend/.venv/
+.video_venv/
 __pycache__/
 *.pyc
 *.db
@@ -24,3 +25,9 @@ android/app/build/
 android/local.properties
 android/.idea/
 *.iml
+
+# Android Release Signing
+*.jks
+keystore.properties
+*.aab
+

@@ -291,3 +291,11 @@ data class ErrorReportPayload(
     @SerialName("user_email") val userEmail: String = "",
     @SerialName("institute_id") val instituteId: String? = null
 )
+
+@Serializable
+data class StaffStudentAttendanceItemDto(
+    @SerialName("student_user_id") val studentUserId: String,
+    @SerialName("full_name") val fullName: String,
+    val email: String,
+    @SerialName("today_status") val todayStatus: String = "NOT_MARKED"
+)

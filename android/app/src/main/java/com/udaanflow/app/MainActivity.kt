@@ -221,6 +221,11 @@ class MainActivity : ComponentActivity() {
                                             user = currentUser,
                                             onOpenNotifications = { navigateToTab("notifications") }
                                         )
+                                    } else if (currentUser?.role in setOf("INSTITUTE_OWNER", "ADMINISTRATOR", "ADMISSION_STAFF")) {
+                                        StaffAttendanceScreen(
+                                            api = app.apiClient,
+                                            user = currentUser
+                                        )
                                     } else {
                                         StudentHomeScreen(
                                             api = app.apiClient,

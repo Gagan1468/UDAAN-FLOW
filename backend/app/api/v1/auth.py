@@ -12,6 +12,7 @@ from app.api.deps import (
     get_auth_context_allow_unverified_mfa,
     get_client_ip,
 )
+from app.core.alerts import send_email_alert
 from app.core.audit import write_audit_log
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -213,6 +214,12 @@ async def register(
         ip_address=ip,
     )
     await db.commit()
+
+    await send_email_alert(
+        user.email,
+        "Udaan Flow — Account Verification Code",
+        f"Hello {user.full_name},\n\nYour Udaan Flow verification code is: {verification_code}\n\nThis code expires in 15 minutes.",
+    )
 
     settings = get_settings()
     resp = {

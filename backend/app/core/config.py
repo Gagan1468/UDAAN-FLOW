@@ -54,11 +54,21 @@ class Settings(BaseSettings):
     developer_panel_key: str = ""
 
     # Mobile App Auto-Updater metadata
-    mobile_latest_version_code: int = 5
-    mobile_latest_version_name: str = "1.0.5"
+    mobile_latest_version_code: int = 6
+    mobile_latest_version_name: str = "1.0.6"
     mobile_apk_download_url: str = "https://udaan-flow.vercel.app/downloads/udaan-flow.apk"
-    mobile_release_notes: str = "In-app auto-updater, UI polish, and stability improvements."
+    mobile_release_notes: str = "Teacher/Staff attendance mode, real-time Email/WhatsApp alerts, and Play Store release signing."
     mobile_force_update: bool = False
+
+    # Automated Email (SMTP) & WhatsApp Cloud API Alerts
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
+    whatsapp_phone_number_id: str = ""
+    whatsapp_access_token: str = ""
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":

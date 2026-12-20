@@ -875,3 +875,95 @@ fun ParentHomeScreen(
         }
     }
 }
+
+@Composable
+fun StaffAttendanceScreen(api: ApiClient, user: UserMe?) {
+    val scope = rememberCoroutineScope()
+    var students by remember { mutableStateOf<List<StaffStudentAttendanceItemDto>>(emptyList()) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    fun reload() {
+        scope.launch {
+            runCatching { api.getStaffStudents() }
+                .onSuccess { students = it }
+                .onFailure { errorMsg = it.message }
+        }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Teacher / Staff Attendance", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Y2KColors.Ink)
+            Text(
+                "Signed in as ${user?.fullName ?: "Staff"} (${user?.role ?: ""}) • Today ${LocalDate.now()}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        statusMsg?.let { msg ->
+            item { Text(msg, color = Y2KColors.SafeGreen, fontWeight = FontWeight.SemiBold) }
+        }
+        errorMsg?.let { err ->
+            item { Text(err, color = Color(0xFFDC2626), fontWeight = FontWeight.SemiBold) }
+        }
+        if (students.isEmpty()) {
+            item {
+                Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("No enrolled students found in this institute yet.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        items(students) { st ->
+            Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(st.fullName, style = MaterialTheme.typography.titleMedium)
+                        Text(st.email, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Y2KStatusPill(st.todayStatus)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Y2KGlossyButton(
+                        text = "Present",
+                        onClick = {
+                            scope.launch {
+                                errorMsg = null
+                                runCatching { api.staffMarkAttendance(st.studentUserId, "PRESENT") }
+                                    .onSuccess {
+                                        statusMsg = "Marked ${st.fullName} PRESENT (Alert sent)"
+                                        reload()
+                                    }
+                                    .onFailure { errorMsg = it.message }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Y2KGlossyButton(
+                        text = "Absent",
+                        onClick = {
+                            scope.launch {
+                                errorMsg = null
+                                runCatching { api.staffMarkAttendance(st.studentUserId, "ABSENT") }
+                                    .onSuccess {
+                                        statusMsg = "Marked ${st.fullName} ABSENT (Alert sent)"
+                                        reload()
+                                    }
+                                    .onFailure { errorMsg = it.message }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}

@@ -290,4 +290,15 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
             authenticated = false
         )
     }
+
+    suspend fun getStaffStudents(): List<StaffStudentAttendanceItemDto> =
+        request("GET", "/autopay/staff/students")
+
+    suspend fun staffMarkAttendance(studentUserId: String, status: String) {
+        request<Unit>(
+            "POST",
+            "/autopay/staff/mark-attendance",
+            """{"student_user_id":"$studentUserId","status":"$status"}"""
+        )
+    }
 }
