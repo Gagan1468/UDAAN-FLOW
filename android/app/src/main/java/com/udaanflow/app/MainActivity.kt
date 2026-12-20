@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,8 +23,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.udaanflow.app.crash.CrashReporter
+import com.udaanflow.app.crash.PendingErrorReport
 import com.udaanflow.app.data.AppVersionDto
 import com.udaanflow.app.data.CourseDto
+import com.udaanflow.app.data.ErrorReportPayload
 import com.udaanflow.app.data.UserMe
 import com.udaanflow.app.ui.components.Y2KBackground
 import com.udaanflow.app.ui.components.Y2KBottomNav
@@ -72,8 +76,25 @@ class MainActivity : ComponentActivity() {
                 var downloadedApkFile by remember { mutableStateOf<File?>(null) }
                 var updateStatusMessage by remember { mutableStateOf<String?>(null) }
                 var deactivatedNotice by remember { mutableStateOf<String?>(null) }
+                var pendingErrorReport by remember { mutableStateOf<PendingErrorReport?>(null) }
+                var errorUserNote by remember { mutableStateOf("") }
+                var isSendingReport by remember { mutableStateOf(false) }
+                var reportFeedbackMsg by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(Unit) {
+                    CrashReporter.consumePendingCrash(this@MainActivity)?.let { crash ->
+                        pendingErrorReport = crash
+                    }
+                    app.apiClient.onUnexpectedError = { errType, errMsg, trace ->
+                        if (pendingErrorReport == null) {
+                            pendingErrorReport = PendingErrorReport(
+                                errorType = errType,
+                                errorMessage = errMsg,
+                                stackTrace = trace,
+                                screenRoute = currentRoute
+                            )
+                        }
+                    }
                     app.apiClient.onInstituteDeactivated = { msg ->
                         app.tokenStore.clearAccessToken()
                         app.tokenStore.clearCachedUser()
@@ -266,7 +287,20 @@ class MainActivity : ComponentActivity() {
                                 composable("guardian_link") { ParentGuardianLinkingScreen(api = app.apiClient) }
                                 composable("privacy_settings") { PrivacyConsentSettingsScreen(api = app.apiClient) }
                                 composable("security_settings") { SecuritySettingsScreen(api = app.apiClient) }
-                                composable("help_support") { HelpSupportScreen() }
+                                composable("help_support") {
+                                    HelpSupportScreen(
+                                        onReportProblem = {
+                                            errorUserNote = ""
+                                            reportFeedbackMsg = null
+                                            pendingErrorReport = PendingErrorReport(
+                                                errorType = "USER_REPORT",
+                                                errorMessage = "Manual problem report from Help & Support",
+                                                stackTrace = "",
+                                                screenRoute = currentRoute
+                                            )
+                                        }
+                                    )
+                                }
                                 composable("autopay") { AutopayAndAttendanceScreen(api = app.apiClient) }
                             }
                         }
@@ -364,6 +398,95 @@ class MainActivity : ComponentActivity() {
                             if (!update.forceUpdate && !isDownloadingUpdate) {
                                 TextButton(onClick = { availableUpdate = null }) {
                                     Text("Later")
+                                }
+                            }
+                        }
+                    )
+                }
+
+                pendingErrorReport?.let { report ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!isSendingReport) {
+                                pendingErrorReport = null
+                                errorUserNote = ""
+                                reportFeedbackMsg = null
+                            }
+                        },
+                        title = {
+                            Text(
+                                if (report.errorType == "APP_CRASH") "App Crash Detected"
+                                else if (report.errorType == "USER_REPORT") "Report a Problem"
+                                else "Something Went Wrong"
+                            )
+                        },
+                        text = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    if (report.errorType == "USER_REPORT")
+                                        "Describe the problem you faced. This report goes directly to the Developer Panel."
+                                    else
+                                        "An error occurred (${report.errorMessage.take(140)}). Send this report to help our developers fix it?"
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = errorUserNote,
+                                    onValueChange = { errorUserNote = it },
+                                    label = { Text("What happened? (optional)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    maxLines = 3
+                                )
+                                reportFeedbackMsg?.let { msg ->
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(msg)
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !isSendingReport,
+                                onClick = {
+                                    scope.launch {
+                                        isSendingReport = true
+                                        reportFeedbackMsg = null
+                                        val payload = ErrorReportPayload(
+                                            errorType = report.errorType,
+                                            errorMessage = report.errorMessage,
+                                            stackTrace = report.stackTrace,
+                                            userNote = errorUserNote,
+                                            screenRoute = report.screenRoute,
+                                            appVersion = CrashReporter.appVersion(),
+                                            deviceModel = CrashReporter.deviceModel(),
+                                            osVersion = CrashReporter.osVersion(),
+                                            userEmail = currentUser?.email ?: "",
+                                            instituteId = selectedInstituteId
+                                        )
+                                        runCatching { app.apiClient.submitErrorReport(payload) }
+                                            .onSuccess {
+                                                pendingErrorReport = null
+                                                errorUserNote = ""
+                                                reportFeedbackMsg = null
+                                            }
+                                            .onFailure { err ->
+                                                reportFeedbackMsg = err.message ?: "Failed to send report."
+                                            }
+                                        isSendingReport = false
+                                    }
+                                }
+                            ) {
+                                Text(if (isSendingReport) "Sending..." else "Send Report")
+                            }
+                        },
+                        dismissButton = {
+                            if (!isSendingReport) {
+                                TextButton(
+                                    onClick = {
+                                        pendingErrorReport = null
+                                        errorUserNote = ""
+                                        reportFeedbackMsg = null
+                                    }
+                                ) {
+                                    Text("Dismiss")
                                 }
                             }
                         }

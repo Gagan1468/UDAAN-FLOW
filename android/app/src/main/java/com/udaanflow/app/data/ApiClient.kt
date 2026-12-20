@@ -19,6 +19,7 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
     var onInstituteDeactivated: ((String) -> Unit)? = null
+    var onUnexpectedError: ((String, String, String) -> Unit)? = null
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -42,27 +43,46 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
         val reqBody = bodyJson?.toRequestBody(jsonMedia)
         builder.method(method, reqBody)
 
-        client.newCall(builder.build()).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                val parsed = runCatching { json.decodeFromString<ApiErrorBody>(raw) }.getOrNull()
-                val errCode = parsed?.error?.code ?: "REQUEST_FAILED"
-                val errMsg = parsed?.error?.message ?: "Request failed (${resp.code})"
-                if (authenticated && errCode == "INSTITUTE_DEACTIVATED") {
-                    tokenStore.clearAccessToken()
-                    tokenStore.clearCachedUser()
-                    withContext(Dispatchers.Main) {
-                        onInstituteDeactivated?.invoke(errMsg)
+        try {
+            client.newCall(builder.build()).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val parsed = runCatching { json.decodeFromString<ApiErrorBody>(raw) }.getOrNull()
+                    val errCode = parsed?.error?.code ?: "REQUEST_FAILED"
+                    val errMsg = parsed?.error?.message ?: "Request failed (${resp.code})"
+                    if (authenticated && errCode == "INSTITUTE_DEACTIVATED") {
+                        tokenStore.clearAccessToken()
+                        tokenStore.clearCachedUser()
+                        withContext(Dispatchers.Main) {
+                            onInstituteDeactivated?.invoke(errMsg)
+                        }
+                    } else if (resp.code >= 500 && path != "/app/report-error") {
+                        withContext(Dispatchers.Main) {
+                            onUnexpectedError?.invoke("SERVER_ERROR_${resp.code}", "$path -> $errMsg", raw.take(2000))
+                        }
                     }
+                    throw ApiException(
+                        statusCode = resp.code,
+                        code = errCode,
+                        message = errMsg
+                    )
                 }
-                throw ApiException(
-                    statusCode = resp.code,
-                    code = errCode,
-                    message = errMsg
-                )
+                if (T::class == Unit::class) return@withContext Unit as T
+                json.decodeFromString<T>(raw)
             }
-            if (T::class == Unit::class) return@withContext Unit as T
-            json.decodeFromString<T>(raw)
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Exception) {
+            if (path != "/app/report-error" && path != "/app/version") {
+                withContext(Dispatchers.Main) {
+                    onUnexpectedError?.invoke(
+                        "NETWORK_OR_CLIENT_ERROR",
+                        "$path -> ${e.message ?: e::class.java.simpleName}",
+                        e.stackTraceToString().take(4000)
+                    )
+                }
+            }
+            throw e
         }
     }
 
@@ -261,4 +281,13 @@ class ApiClient(private val tokenStore: SecureTokenStore) {
 
     suspend fun getMyInstituteUi(): InstituteUiConfigDto =
         request("GET", "/institutes/my-ui")
+
+    suspend fun submitErrorReport(payload: ErrorReportPayload) {
+        request<Unit>(
+            "POST",
+            "/app/report-error",
+            json.encodeToString(payload),
+            authenticated = false
+        )
+    }
 }

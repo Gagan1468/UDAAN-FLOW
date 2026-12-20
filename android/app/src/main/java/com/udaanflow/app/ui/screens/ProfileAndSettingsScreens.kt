@@ -324,14 +324,20 @@ fun SecuritySettingsScreen(api: ApiClient) {
 
 // 17. Help & Support Screen
 @Composable
-fun HelpSupportScreen() {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+fun HelpSupportScreen(onReportProblem: () -> Unit = {}) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Y2KGlossyCard(modifier = Modifier.fillMaxWidth()) {
             Text("Help & Support", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
             Text("For admission corrections, account recovery, or guardian verification, contact your institute's admission desk.", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Text("Security & Privacy Contact: privacy@udaanflow.in", fontWeight = FontWeight.Bold, color = Y2KColors.SkyBlue)
+            Spacer(Modifier.height(14.dp))
+            Y2KGlossyButton(
+                text = "Report a Problem / Bug",
+                onClick = onReportProblem,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

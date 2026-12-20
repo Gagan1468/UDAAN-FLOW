@@ -277,3 +277,17 @@ data class InstituteUiConfigDto(
     @SerialName("show_demos") val showDemos: Boolean = true,
     @SerialName("show_autopay") val showAutopay: Boolean = true
 )
+
+@Serializable
+data class ErrorReportPayload(
+    @SerialName("error_type") val errorType: String,
+    @SerialName("error_message") val errorMessage: String,
+    @SerialName("stack_trace") val stackTrace: String = "",
+    @SerialName("user_note") val userNote: String = "",
+    @SerialName("screen_route") val screenRoute: String = "",
+    @SerialName("app_version") val appVersion: String = "",
+    @SerialName("device_model") val deviceModel: String = "",
+    @SerialName("os_version") val osVersion: String = "",
+    @SerialName("user_email") val userEmail: String = "",
+    @SerialName("institute_id") val instituteId: String? = null
+)

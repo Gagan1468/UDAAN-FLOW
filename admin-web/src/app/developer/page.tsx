@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, Code2, Lock, PlusCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Code2, Lock, PlusCircle, Trash2 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { GlossyButton, GlossyCard, StatusPill } from "@/components/Y2KUI";
 import { DeterministicMetricsChart, SpringNumber } from "@/components/D3MotionPrimitives";
@@ -22,10 +22,28 @@ interface DevInstitute {
   created_at: string;
 }
 
+interface AppErrorReport {
+  id: string;
+  institute_id: string | null;
+  error_type: string;
+  error_message: string;
+  stack_trace: string;
+  user_note: string;
+  screen_route: string;
+  app_version: string;
+  device_model: string;
+  os_version: string;
+  user_email: string;
+  status: "OPEN" | "RESOLVED";
+  ip_address: string;
+  created_at: string;
+}
+
 export default function DeveloperPanelPage() {
   const [devKey, setDevKey] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [institutes, setInstitutes] = useState<DevInstitute[]>([]);
+  const [errorReports, setErrorReports] = useState<AppErrorReport[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -43,10 +61,16 @@ export default function DeveloperPanelPage() {
   const loadInstitutes = useCallback(async (keyToUse: string) => {
     setError(null);
     try {
-      const list = await apiFetch<DevInstitute[]>("/developer/institutes", {
-        headers: { "X-Developer-Key": keyToUse },
-      });
+      const [list, reports] = await Promise.all([
+        apiFetch<DevInstitute[]>("/developer/institutes", {
+          headers: { "X-Developer-Key": keyToUse },
+        }),
+        apiFetch<AppErrorReport[]>("/developer/error-reports", {
+          headers: { "X-Developer-Key": keyToUse },
+        }).catch(() => []),
+      ]);
       setInstitutes(list);
+      setErrorReports(reports);
       setUnlocked(true);
       sessionStorage.setItem("udaan_dev_key", keyToUse);
     } catch (err) {
@@ -138,6 +162,32 @@ export default function DeveloperPanelPage() {
       await loadInstitutes(devKey.trim());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to delete institute.");
+    }
+  }
+
+  async function handleToggleReportStatus(rep: AppErrorReport) {
+    const nextStatus = rep.status === "OPEN" ? "RESOLVED" : "OPEN";
+    try {
+      await apiFetch(`/developer/error-reports/${rep.id}`, {
+        method: "PATCH",
+        headers: { "X-Developer-Key": devKey.trim() },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadInstitutes(devKey.trim());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update report status.");
+    }
+  }
+
+  async function handleDeleteReport(rep: AppErrorReport) {
+    try {
+      await apiFetch(`/developer/error-reports/${rep.id}`, {
+        method: "DELETE",
+        headers: { "X-Developer-Key": devKey.trim() },
+      });
+      await loadInstitutes(devKey.trim());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete report.");
     }
   }
 
@@ -384,6 +434,77 @@ export default function DeveloperPanelPage() {
               </div>
             </GlossyCard>
             </div>
+
+            <GlossyCard>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-rose-400" /> App Crash &amp; Bug Reports ({errorReports.length})
+                </h2>
+                <span className="text-[11px] font-mono text-amber-300">
+                  Open: {errorReports.filter((r) => r.status === "OPEN").length}
+                </span>
+              </div>
+
+              {errorReports.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4">No crash or bug reports submitted yet.</p>
+              ) : (
+                <div className="divide-y divide-white/10 text-xs max-h-[520px] overflow-y-auto">
+                  {errorReports.map((rep) => (
+                    <div key={rep.id} className="py-3 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200">
+                              {rep.error_type}
+                            </span>
+                            <StatusPill status={rep.status === "RESOLVED" ? "ACTIVE" : "PENDING"} />
+                            <span className="text-slate-400 font-mono text-[10px]">
+                              {rep.app_version || "v?"} • {rep.device_model || "Unknown Device"} • {rep.os_version || ""}
+                            </span>
+                          </div>
+                          <div className="text-sm font-semibold text-white">{rep.error_message}</div>
+                          {rep.user_note && (
+                            <div className="text-cyan-200">User note: &ldquo;{rep.user_note}&rdquo;</div>
+                          )}
+                          <div className="text-slate-400 text-[11px]">
+                            User: {rep.user_email || "Anonymous"} • Screen: {rep.screen_route || "-"} •{" "}
+                            {new Date(rep.created_at).toLocaleString()}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleReportStatus(rep)}
+                            className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                          >
+                            {rep.status === "OPEN" ? "Mark Resolved" : "Reopen"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteReport(rep)}
+                            className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {rep.stack_trace && (
+                        <details className="rounded-lg border border-white/10 bg-black/40 p-2">
+                          <summary className="cursor-pointer font-mono text-[10px] text-slate-300">
+                            View Stack Trace / Raw Details
+                          </summary>
+                          <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-[10px] text-slate-400 max-h-48 overflow-y-auto">
+                            {rep.stack_trace}
+                          </pre>
+                        </details>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </GlossyCard>
           </div>
         )}
       </div>

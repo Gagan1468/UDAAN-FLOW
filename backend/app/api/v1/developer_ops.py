@@ -15,7 +15,7 @@ from app.core.exceptions import AppError
 from app.core.rbac import RoleCode
 from app.core.seed import seed_rbac
 from app.core.security import hash_password
-from app.models.entities import Enquiry, Institute, InstituteFeeAccount, Membership, Role, User
+from app.models.entities import AuditLog, Enquiry, Institute, InstituteFeeAccount, Membership, Role, User
 from app.schemas.common import StrictSchema
 
 router = APIRouter(prefix="/developer", tags=["Developer Panel"])
@@ -281,3 +281,83 @@ async def developer_delete_institute(
     await db.delete(inst)
     await db.commit()
     return {"deleted": True, "id": str(institute_id)}
+
+
+class ErrorReportStatusUpdate(StrictSchema):
+    status: str = Field(pattern="^(OPEN|RESOLVED)$")
+
+
+@router.get("/error-reports")
+async def developer_list_error_reports(
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(AuditLog)
+            .where(AuditLog.action == "APP_ERROR_REPORT")
+            .order_by(AuditLog.created_at.desc())
+            .limit(100)
+        )
+    ).scalars().all()
+    results = []
+    for r in rows:
+        data = r.after_state if isinstance(r.after_state, dict) else {}
+        results.append(
+            {
+                "id": str(r.id),
+                "institute_id": str(r.institute_id) if r.institute_id else None,
+                "error_type": data.get("error_type", "APP_ERROR"),
+                "error_message": data.get("error_message", ""),
+                "stack_trace": data.get("stack_trace", ""),
+                "user_note": data.get("user_note", ""),
+                "screen_route": data.get("screen_route", ""),
+                "app_version": data.get("app_version", ""),
+                "device_model": data.get("device_model", ""),
+                "os_version": data.get("os_version", ""),
+                "user_email": data.get("user_email", ""),
+                "status": data.get("status", "OPEN"),
+                "ip_address": r.ip_address,
+                "created_at": r.created_at.isoformat(),
+            }
+        )
+    return results
+
+
+@router.patch("/error-reports/{report_id}")
+async def developer_update_error_report_status(
+    report_id: uuid.UUID,
+    payload: ErrorReportStatusUpdate,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    row = (
+        await db.execute(
+            select(AuditLog).where(AuditLog.id == report_id, AuditLog.action == "APP_ERROR_REPORT")
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="REPORT_NOT_FOUND", message="Error report not found.")
+    data = dict(row.after_state) if isinstance(row.after_state, dict) else {}
+    data["status"] = payload.status
+    row.after_state = data
+    await db.commit()
+    return {"id": str(row.id), "status": payload.status}
+
+
+@router.delete("/error-reports/{report_id}")
+async def developer_delete_error_report(
+    report_id: uuid.UUID,
+    _: None = Depends(_require_developer),
+    db: AsyncSession = Depends(get_db),
+):
+    row = (
+        await db.execute(
+            select(AuditLog).where(AuditLog.id == report_id, AuditLog.action == "APP_ERROR_REPORT")
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise AppError(status_code=status.HTTP_404_NOT_FOUND, code="REPORT_NOT_FOUND", message="Error report not found.")
+    await db.delete(row)
+    await db.commit()
+    return {"deleted": True, "id": str(report_id)}
